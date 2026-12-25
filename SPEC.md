@@ -1,6 +1,6 @@
 # Up Up Up: Requirements (v1)
 
-Items marked **(proposed)** were suggested in planning but not confirmed. Check them before building.
+This is the source of truth. Everything here is decided unless a section says otherwise.
 
 ## 1. Purpose
 A personal iPhone app for the gym: track PRs, count workout rounds and reps, and do barbell math. Named after what people yell at someone mid-lift. It will grow, so new features must be easy to add.
@@ -11,10 +11,17 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Must run in Expo Go until the Apple Developer membership is approved
 - Out of scope: Apple Watch, Siri
 
+### 2.1 Living with Expo Go
+- The App Store version of Expo Go runs only the latest Expo SDK (58 in December 2026). When a new SDK comes out, the project must be upgraded or it stops opening
+- Every pull request publishes a preview that opens in Expo Go. Merging to `main` publishes the everyday version
+- Expo Go may need a connection to open the app, so offline use can only be fully tested in a real build
+- PRs logged in Expo Go are **test data**. They will not carry over to the real app
+
 ## 3. Navigation and style
 - Bottom tabs: **PRs**, **Counter**, **Plates**
 - Dark theme, orange accent `#FF7A1A`, dark text on orange
 - Large touch targets (44 pt minimum), one-thumb use, as little typing as possible
+- Main buttons give a light vibration
 
 ## 4. PRs tab
 
@@ -25,78 +32,105 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 
 | Ranked by | Headline |
 |---|---|
-| Weight | Heaviest at any rep count, e.g. `315 lb × 1` |
-| Time, grouped by distance | Most recent PR, e.g. `500 m · 1:34` |
+| Weight | Heaviest at any rep count, always with the reps, e.g. `315 lb × 1` |
+| Time, grouped by distance | Of the current bests, the one with the latest date, e.g. `500 m · 1:34` |
 | Time, ungrouped | Best time, e.g. `4:32` |
 | Reps, calories, distance | Highest value |
 
-- Order: most recently updated first **(proposed)**
+- Order: most recently updated first. "Updated" means when an entry was last saved, not the entry's date
 
 ### 4.2 Exercise screen
-- Name, then the best for each group (rep count or distance)
+- Name, then the best for each group (rep count or distance): every group, three to a row, lowest first
+- A "Ranked by" line. Tap it to change the ranking (4.4)
 - Full history below, newest first, with date, score and notes
 - "New PR" button with the exercise filled in
-- Tap an entry to edit or delete; confirm before deleting **(proposed)**
+- Tap an entry to edit it, using the New PR form filled in, with a Delete button
+- Confirm before deleting. Deleting an exercise's last entry also removes the exercise, and the confirmation says so. This is the only way to delete an exercise in v1
 
 ### 4.3 New PR form
 | Field | Rules |
 |---|---|
 | Exercise | Required, free text, suggests past names |
 | Measures | Chips: Weight, Reps, Time, Calories, Distance. At least one |
-| Date | Defaults to today, editable |
+| Ranked by | New exercises only: one line under the chips, tap to change (4.4) |
+| Date | Defaults to today, editable, never in the future |
 | Notes | Optional |
 
-- Only the chosen measures show fields; reps default to 1
+- Only the chosen measures show fields
+- The measure the exercise is ranked by is required: its chip stays on, and Save is disabled until it is filled in
+- Other measures are optional; a blank one is not saved
+- Weight-ranked entries always have reps, starting at 1 and never blank
 - Remember each exercise's chosen measures
-- Cancel and Save; Save is disabled until there is a name and a value
+- Cancel and Save; Save is disabled until there is a name and the ranked measure
 - Entries that are not bests are still saved
 
+Entering values:
+- **Weight:** lb, up to one decimal place. Show whole numbers without a decimal (`315`, `187.5`)
+- **Time:** type digits only and they fill in from the right: `432` → `4:32`, `10500` → `1:05:00`. Whole seconds
+- **Distance:** metres, km or miles. Show the unit that was typed. The same length in different metric units is one distance (1 km = 1000 m); 1 mile and 1600 m are different
+
 ### 4.4 Ranking
-- Each exercise is ranked by **one** measure, chosen when it is created
+- Each exercise is ranked by **one** measure. When it is created, the form picks a default from the chosen measures:
+
+| Measures on | Ranked by |
+|---|---|
+| Weight (with anything else) | Weight |
+| Time, no weight | Time, faster wins |
+| Reps, calories or distance only | The first one turned on |
+
 - Weight: heavier wins. Reps, calories, distance: more wins
-- Time: the user picks faster or longer
-- Grouping: weight-ranked exercises group by reps; time-ranked exercises with distances group by distance; others are ungrouped
-- Optional single tiebreaker, e.g. time at the same weight
+- Time: faster wins unless the user picks longer
+- The ranking can be changed later from the exercise screen, but only to a measure that every entry has. Bests update straight away and no data is lost
+- Grouping: weight-ranked exercises group by reps; time-ranked exercises with distances group by distance, and entries without one go in a "No distance" group; others are ungrouped
 - Never add different units together into one score
-- Names match ignoring case and extra spaces **(proposed)**
+- Names match ignoring case and extra spaces. The spelling typed first is the one shown
 
 ### 4.5 New best
-- Show **"HELL YEA!"** when an entry beats the best in its group
+- Show **"HELL YEA!"** when a new entry beats the best in its group. Matching the best does not count
 - The first entry in a new group of an existing exercise also counts
+- Never for the first entry of a new exercise, and never for an edit
+- A backdated entry counts if it beats every entry in its group, whatever their dates
+- Full-screen orange with big dark text and a vibration. It goes away after about 2 seconds or on a tap, and lands on the exercise screen
 
 ## 5. Counter tab
-A switch between two modes. Each keeps its own state until reset, including after closing the app. No history, no timer. The screen stays awake.
+A switch between two modes. Each keeps its own state until reset, including after closing the app. No history, no timer. The screen stays awake only while this tab is open.
+
+Reset needs a second tap to confirm, in both modes. After the first tap the button reads "Tap to confirm" for 3 seconds. Tapping anything else cancels it.
 
 ### 5.1 Tally
 - One large count and a large `+N` button
-- Step chips: 1, 5, 10, 25, Custom (whole number, 1 or more); remember the last step
-- Undo reverses the last tap, even if the step has changed since
-- Reset needs a second tap to confirm
+- Step chips: 1, 5, 10, 25, Custom (whole number, 1 to 999); remember the last step
+- Undo reverses the last tap, even if the step has changed since. It can be repeated back to zero, and still works after closing the app
 
 ### 5.2 Grid (digital whiteboard)
 - Exercises as columns (short editable names such as `WB`, `HPC`), rounds as rows
-- Start with 2 columns, add up to 4
-- Tap any cell to select it and edit
+- Start with 2 columns. `+` adds more, with no limit. The minimum is 1
+- New columns have a blank name with a grey hint (`Ex 1`, `Ex 2`)
+- Press and hold a name to remove its column, after confirming
+- Up to 4 columns fit on screen. With 5 or more, columns keep the 4-column width and scroll sideways, while round numbers and round totals stay fixed. Next scrolls to the selected cell
+- Tap any cell to select it and edit. Cells hold 0 to 999
 - Keypad: digits, backspace, +1, +5, Next
 - After selecting a cell, the first digit replaces its value; +1 and +5 add to it
 - Next moves across, then starts a new round
 - Totals per round, per exercise and overall
-- Reset needs a second tap to confirm
+- Reset clears the numbers and goes back to round 1, but keeps the columns and names
 
 ## 6. Plates tab (lb only)
 
 ### 6.1 Manual
 - Plates: 55, 45, 35, 25, 15, 10, 5, 2.5
-- `+` and `−` add or remove one pair (one plate per side)
+- `+` and `−` add or remove one pair (one plate per side), from 0 to 10 of each plate per side
 - Bar: 45 or 35 lb, remembered
 - Total = bar + 2 × plates on one side
-- Clear returns to the empty bar
+- Clear returns to the empty bar and empties the target
+- Loaded plates are not kept after closing the app
 
 ### 6.2 Target weight
 - Per side = (target − bar) ÷ 2
 - Fill with the largest plate that fits, from 45 down. **Never use 55s** (the gym has only two)
 - If not exact, show the closest weight below and say so
 - If the target is below the bar weight, say so
+- Targets go up to 1,000 lb, with up to one decimal place. Above that, say it is more than the bar can hold
 
 | Target | Bar | Per side | Result |
 |---|---|---|---|
@@ -107,28 +141,34 @@ A switch between two modes. Each keeps its own state until reset, including afte
 | 227 | 45 | 45, 45 | 225 (closest below) |
 | 135 | 35 | 45, 5 | 135 |
 
+Using both together:
+- Typing a target loads the plates as you type, replacing what was there
+- `+` and `−` adjust that load and empty the target box
+- Switching bars recalculates if there is a target. Otherwise the plates stay and the total changes
+
 ### 6.3 Barbell diagram
 - Plates on both ends, mirrored, heaviest nearest the middle
 - Fixed-length centre shaft; plates stack outward along the sleeves
 - If too wide, scale the whole diagram evenly. Never shrink only the shaft
 
 ## 7. Data (suggested shape)
-- `exercises`: name, ranking measure, time direction, tiebreaker, last measures used
-- `entries`: exercise, date, weight, reps, time, calories, distance, notes
+- `exercises`: name, ranking measure, time direction, last measures used
+- `entries`: exercise, date, weight, reps, time, calories, distance, distance unit, notes, last saved
 - Bests are calculated from entries, not stored
 - Counter state and bar choice are saved locally
-- SQLite with versioned migrations; updates must never lose data
+- SQLite with plain SQL (`expo-sqlite`, no ORM) and versioned migrations; updates must never lose data
 
 ## 8. Engineering
 - TypeScript strict, ESLint, Prettier, Jest
 - GitHub Actions: lint, type check and tests on every pull request
+- GitHub Actions: publish an Expo Go preview of every pull request, and of `main` on merge
 - Expo Router; one folder per feature; logic separate from screens
 - Unit tests for ranking, plate math and migrations
 - One issue per branch and pull request; Claude never merges
 - Ask before adding a dependency
 - Track work in GitHub Issues with a "v1" milestone
 
-### 8.1 Working in small increments (put these rules in CLAUDE.md)
+### 8.1 Working in small increments (also in CLAUDE.md)
 - **Never build the whole app, or a whole feature, in one go**
 - One issue per session: start a fresh session for the next one
 - Each issue is one small, testable change with its own acceptance criteria. If it covers more than one behaviour or screen, split it first
@@ -144,19 +184,17 @@ A switch between two modes. Each keeps its own state until reset, including afte
 - [ ] "HELL YEA!" appears only for a new best
 - [ ] Both counter modes keep their state after closing the app
 - [ ] Every row in the plate table (6.2) passes as a test
-- [ ] Everything works with no connection once installed
+- [ ] Everything works with no connection once installed (fully testable only in a real build, see 2.1)
 
 ## 10. Build order
-1. Project setup, tooling and CI
+1. Project setup, tooling, CI and previews
 2. Plates (small and self-contained)
 3. PRs
 4. Counter
 
 ## 11. Later
-Settings screen (gear, top right), rename and merge exercises, backup and restore, kg.
-
-## 12. Open questions
-1. Distance units: metres and km only, or miles too?
-2. Drizzle, or plain SQL?
-3. Can a weight be entered in half pounds?
-4. Are the **(proposed)** items right?
+1. Backup and restore
+2. Tiebreaker for equal scores, e.g. time at the same weight
+3. Settings screen (gear, top right)
+4. Rename, merge and delete exercises
+5. kg
