@@ -1,0 +1,227 @@
+import {
+  addColumn,
+  addToCell,
+  backspace,
+  columnTotal,
+  createGrid,
+  Digit,
+  grandTotal,
+  Grid,
+  next,
+  removeColumn,
+  renameColumn,
+  resetGrid,
+  roundTotal,
+  selectCell,
+  typeDigit,
+} from './gridLogic';
+
+function type(grid: Grid, ...digits: Digit[]): Grid {
+  return digits.reduce(typeDigit, grid);
+}
+
+/** Fills round after round using the digit keys and Next. */
+function filled(...values: Digit[]): Grid {
+  return values.reduce((grid, value, i) => typeDigit(i ? next(grid) : grid, value), createGrid());
+}
+
+describe('a new grid', () => {
+  it('has 2 blank columns, 1 blank round and the first cell selected', () => {
+    expect(createGrid()).toEqual({
+      columns: ['', ''],
+      rounds: [[null, null]],
+      selected: { round: 0, column: 0 },
+      replaceOnDigit: true,
+    });
+  });
+});
+
+describe('selecting a cell', () => {
+  it('moves the selection', () => {
+    expect(selectCell(createGrid(), 0, 1).selected).toEqual({ round: 0, column: 1 });
+  });
+
+  it('ignores a cell that does not exist', () => {
+    const grid = createGrid();
+    expect(selectCell(grid, 1, 0)).toBe(grid);
+    expect(selectCell(grid, 0, 2)).toBe(grid);
+  });
+});
+
+describe('digits', () => {
+  it('append to each other', () => {
+    expect(type(createGrid(), 1, 0, 5).rounds[0][0]).toBe(105);
+  });
+
+  it('replace the value when typed first after selecting', () => {
+    const grid = selectCell(type(createGrid(), 2, 2), 0, 0);
+    expect(type(grid, 7).rounds[0][0]).toBe(7);
+    expect(type(grid, 7, 1).rounds[0][0]).toBe(71);
+  });
+
+  it('are ignored when they would take the cell over 999', () => {
+    expect(type(createGrid(), 9, 9, 9, 9).rounds[0][0]).toBe(999);
+    expect(type(createGrid(), 1, 0, 0, 0).rounds[0][0]).toBe(100);
+  });
+
+  it('can enter a zero', () => {
+    expect(type(createGrid(), 0).rounds[0][0]).toBe(0);
+    expect(type(createGrid(), 0, 5).rounds[0][0]).toBe(5);
+  });
+
+  it('do not change the grid passed in', () => {
+    const grid = createGrid();
+    type(grid, 4);
+    expect(grid).toEqual(createGrid());
+  });
+});
+
+describe('+1 and +5', () => {
+  it('add to a blank cell', () => {
+    expect(addToCell(createGrid(), 5).rounds[0][0]).toBe(5);
+  });
+
+  it('add to the value of a cell just selected', () => {
+    const grid = selectCell(type(createGrid(), 1, 2), 0, 0);
+    expect(addToCell(grid, 1).rounds[0][0]).toBe(13);
+  });
+
+  it('are followed by appending digits', () => {
+    expect(type(addToCell(createGrid(), 5), 3).rounds[0][0]).toBe(53);
+  });
+
+  it('stop at 999', () => {
+    const grid = type(createGrid(), 9, 9, 7);
+    expect(addToCell(grid, 5).rounds[0][0]).toBe(999);
+    expect(addToCell(addToCell(grid, 5), 1).rounds[0][0]).toBe(999);
+  });
+});
+
+describe('backspace', () => {
+  it('deletes the last digit, even right after selecting', () => {
+    const grid = selectCell(type(createGrid(), 1, 2, 3), 0, 0);
+    expect(backspace(grid).rounds[0][0]).toBe(12);
+    expect(type(backspace(grid), 4).rounds[0][0]).toBe(124);
+  });
+
+  it('leaves the cell blank after the only digit, and stays blank', () => {
+    const grid = backspace(type(createGrid(), 4));
+    expect(grid.rounds[0][0]).toBeNull();
+    expect(backspace(grid).rounds[0][0]).toBeNull();
+  });
+});
+
+describe('Next', () => {
+  it('moves across', () => {
+    const grid = next(createGrid());
+    expect(grid.selected).toEqual({ round: 0, column: 1 });
+    expect(grid.rounds).toHaveLength(1);
+  });
+
+  it('starts a new round after the last column', () => {
+    const grid = next(next(createGrid()));
+    expect(grid.selected).toEqual({ round: 1, column: 0 });
+    expect(grid.rounds).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it('moves into an existing round without adding one', () => {
+    const grid = next(selectCell(filled(1, 2, 3, 4), 0, 1));
+    expect(grid.selected).toEqual({ round: 1, column: 0 });
+    expect(grid.rounds).toHaveLength(2);
+  });
+
+  it('makes the next digit replace the value', () => {
+    const grid = next(selectCell(filled(1, 2), 0, 0));
+    expect(type(grid, 8).rounds[0]).toEqual([1, 8]);
+  });
+});
+
+describe('totals', () => {
+  const grid = filled(1, 2, 3);
+
+  it('adds up each round, counting blanks as 0', () => {
+    expect(roundTotal(grid, 0)).toBe(3);
+    expect(roundTotal(grid, 1)).toBe(3);
+  });
+
+  it('adds up each exercise', () => {
+    expect(columnTotal(grid, 0)).toBe(4);
+    expect(columnTotal(grid, 1)).toBe(2);
+  });
+
+  it('adds up everything', () => {
+    expect(grandTotal(grid)).toBe(6);
+    expect(grandTotal(createGrid())).toBe(0);
+  });
+});
+
+describe('columns', () => {
+  it('can be added, with a blank name and blank cells in every round', () => {
+    const grid = addColumn(filled(1, 2, 3));
+    expect(grid.columns).toEqual(['', '', '']);
+    expect(grid.rounds).toEqual([
+      [1, 2, null],
+      [3, null, null],
+    ]);
+  });
+
+  it('can be renamed', () => {
+    expect(renameColumn(createGrid(), 1, 'HPC').columns).toEqual(['', 'HPC']);
+  });
+
+  it('are removed with their name and numbers', () => {
+    const grid = removeColumn(renameColumn(filled(1, 2, 3, 4), 1, 'HPC'), 0);
+    expect(grid.columns).toEqual(['HPC']);
+    expect(grid.rounds).toEqual([[2], [4]]);
+  });
+
+  it('cannot go below 1', () => {
+    const grid = removeColumn(createGrid(), 0);
+    expect(removeColumn(grid, 0)).toBe(grid);
+  });
+
+  it('ignores a column that does not exist', () => {
+    const grid = createGrid();
+    expect(removeColumn(grid, 2)).toBe(grid);
+  });
+
+  const three = addColumn(filled(1, 2));
+
+  it('keeps the same cell selected when an earlier column is removed', () => {
+    const grid = removeColumn(selectCell(three, 0, 2), 0);
+    expect(grid.selected).toEqual({ round: 0, column: 1 });
+  });
+
+  it('keeps the same cell selected when a later column is removed', () => {
+    const grid = removeColumn(type(selectCell(three, 0, 0), 4), 2);
+    expect(grid.selected).toEqual({ round: 0, column: 0 });
+    expect(type(grid, 5).rounds[0][0]).toBe(45);
+  });
+
+  it('selects the neighbour that takes the place of a removed selected column', () => {
+    const grid = removeColumn(selectCell(three, 0, 0), 0);
+    expect(grid.selected).toEqual({ round: 0, column: 0 });
+    expect(type(grid, 5).rounds[0][0]).toBe(5);
+  });
+
+  it('selects the column before when the selected last column is removed', () => {
+    const grid = removeColumn(selectCell(three, 0, 2), 2);
+    expect(grid.selected).toEqual({ round: 0, column: 1 });
+    expect(grid.replaceOnDigit).toBe(true);
+  });
+});
+
+describe('reset', () => {
+  it('clears the numbers and goes back to round 1, keeping columns and names', () => {
+    const grid = renameColumn(addColumn(filled(1, 2, 3)), 0, 'WB');
+    expect(resetGrid(grid)).toEqual({
+      columns: ['WB', '', ''],
+      rounds: [[null, null, null]],
+      selected: { round: 0, column: 0 },
+      replaceOnDigit: true,
+    });
+  });
+});
