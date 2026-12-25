@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Up Up Up",
+    "slug": "upupup",
+    "version": "1.0.0",
+    "scheme": "upupup",
+    "platforms": ["ios"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false
+    },
+    "plugins": ["expo-router"]
+  }
+}

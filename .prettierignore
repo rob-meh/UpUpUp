@@ -1,0 +1,7 @@
+# Docs and design references are written by hand
+*.md
+design/
+
+.expo/
+dist/
+package-lock.json

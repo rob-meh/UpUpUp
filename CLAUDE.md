@@ -52,6 +52,7 @@ Rob does everything from a phone: no Mac, no Xcode, no local terminal. Never giv
 | `expo-keep-awake` | Screen stays awake on Counter |
 | `@react-native-community/datetimepicker` | iPhone date picker |
 | `jest-expo`, `@testing-library/react-native`, `eslint-config-expo`, `prettier` | Development only |
+| `jest`, `test-renderer`, `@react-native/jest-preset`, `eslint`, `typescript`, `@types/react`, `@types/jest` | Development only: required by the tools above |
 
 ## Code layout
 ```

@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+coverage/
+*.log
+.DS_Store
+.env*
+
+# Signing files, never commit
+*.p8
+*.p12
+*.key
+*.mobileprovision
