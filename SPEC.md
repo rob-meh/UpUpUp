@@ -65,9 +65,9 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Entries that are not bests are still saved
 
 Entering values:
-- **Weight:** lb, up to one decimal place. Show whole numbers without a decimal (`315`, `187.5`)
-- **Time:** type digits only and they fill in from the right: `432` → `4:32`, `10500` → `1:05:00`. Whole seconds
-- **Distance:** metres, km or miles. Show the unit that was typed. The same length in different metric units is one distance (1 km = 1000 m); 1 mile and 1600 m are different
+- **Weight:** lb, up to one decimal place. Show whole numbers without a decimal (`315`, `187.5`). Zero is not allowed
+- **Time:** type digits only and they fill in from the right: `432` → `4:32`, `10500` → `1:05:00`. Whole seconds. Zero and impossible times are not allowed: seconds over 59 (`4:75`), or minutes over 59 when there are hours (`1:75:00`)
+- **Distance:** metres, km or miles, up to two decimal places. Zero is not allowed. Show the unit that was typed. The same length in different metric units is one distance (1 km = 1000 m); 1 mile and 1600 m are different
 
 ### 4.4 Ranking
 - Each exercise is ranked by **one** measure. When it is created, the form picks a default from the chosen measures:
