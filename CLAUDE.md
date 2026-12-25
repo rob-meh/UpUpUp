@@ -1,0 +1,80 @@
+# Up Up Up
+
+A personal iPhone gym app with three tabs: PRs, Counter and Plates. Built with Expo (React Native, TypeScript). Offline, no accounts, no server.
+
+## Read first
+1. The GitHub issue you were given. If you weren't given one, ask which; don't pick one yourself
+2. `SPEC.md`: the source of truth for behaviour
+3. `design/README.md` and the PNG for the screen you are building
+
+If a mockup conflicts with SPEC.md, follow SPEC.md and tell Rob. If the issue conflicts with SPEC.md, or SPEC.md doesn't cover something, ask. When Rob decides something new, update SPEC.md in the same pull request.
+
+## Who you are working with
+Rob is a backend developer (Rails, FastAPI), new to Expo and React Native. Briefly explain choices specific to them.
+
+Rob does everything from a phone: no Mac, no Xcode, no local terminal. Never give steps that need one. Keep messages short.
+
+## Working in small increments
+- **Never build the whole app, or a whole feature, in one go**
+- One issue per session: Rob starts a fresh session for the next one
+- Each issue is one small, testable change with its own acceptance criteria. If it covers more than one behaviour or screen, split it first
+- Before coding, post a short plan and wait for approval
+- Stay within the issue. Log anything else you notice as a new issue
+- When the pull request is open, **stop**. Do not start the next issue
+- If a session gets long before the work is done, record what is done and what is left on the issue, then stop
+- Each issue must make sense to a new session from the issue, SPEC.md and CLAUDE.md alone
+
+## Git and pull requests
+- One branch and one pull request per issue. Put `Closes #N` in the description
+- Rob reviews and merges every pull request. **Never merge, and never push to `main`**
+- Say in the pull request what to try on the phone, step by step
+- New issues go in the "v1" milestone, with context, acceptance criteria and out of scope
+
+## Technical rules
+- **Must run in Expo Go.** Use only libraries included in Expo Go: no custom native code, no config plugin that needs a build
+- Expo Go from the App Store runs only the latest Expo SDK (58 in December 2026). Don't upgrade the SDK inside another issue
+- Install packages with `npx expo install <name>`, which picks the version that matches the SDK
+- **Ask before adding any dependency** that isn't listed below
+- TypeScript strict. No `any`
+- Data is SQLite with plain SQL, no ORM
+- Migrations are numbered and run at startup. Never edit or remove one that has been merged; add a new one. An update must never lose data
+- Bests are always calculated from entries, never stored
+- Store weights, times and distances as plain numbers and format them only for display
+- The repository is public. Never commit tokens or personal data
+
+### Agreed dependencies
+| Package | For |
+|---|---|
+| `expo-router` and what it needs | Screens and tabs. Files in `src/app/` become routes |
+| `expo-updates` | Previews |
+| `expo-sqlite` | PR data. Its `expo-sqlite/kv-store` saves small things: bar choice, counter state |
+| `expo-haptics` | Vibration |
+| `expo-keep-awake` | Screen stays awake on Counter |
+| `@react-native-community/datetimepicker` | iPhone date picker |
+| `jest-expo`, `@testing-library/react-native`, `eslint-config-expo`, `prettier` | Development only |
+
+## Code layout
+```
+src/app/              routes only: thin files that show a feature's screen
+src/features/prs/     one folder per feature: screens, components, logic, SQL
+src/features/counter/
+src/features/plates/
+src/ui/               shared buttons, chips, colors and sizes
+src/db/               database connection and migrations
+```
+- Keep logic in plain TypeScript files that import nothing from React, with tests beside them (`plateMath.ts`, `plateMath.test.ts`)
+- Features don't import from each other. Shared code goes in `src/ui/` or `src/db/`
+- Use colors and sizes from `src/ui/`; never type a hex color in a screen
+- Touch targets are at least 44 × 44 pt
+
+## Checks
+These names are set up by the first issues. Run them all before opening a pull request, and report failures honestly:
+```
+npm run lint
+npm run typecheck
+npm test
+```
+You can't see the app on an iPhone. Say what you tested and what Rob still needs to try.
+
+## Previews
+Each pull request gets a comment with a link that opens it in Expo Go. Merging to `main` publishes the everyday version. Both use the `EXPO_TOKEN` GitHub Actions secret. Never ask Rob to paste it into chat.
