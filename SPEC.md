@@ -44,7 +44,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - A "Ranked by" line. Tap it to change the ranking (4.4)
 - Full history below, newest first, with date, score and notes
 - "New PR" button with the exercise filled in
-- Tap an entry to edit it, using the New PR form filled in, with a Delete button
+- Tap an entry to edit it, using the New PR form filled in, with a Delete button. The exercise can't be changed
 - Confirm before deleting. Deleting an exercise's last entry also removes the exercise, and the confirmation says so. This is the only way to delete an exercise in v1
 
 ### 4.3 New PR form
@@ -93,7 +93,7 @@ Entering values:
 - Full-screen orange with big dark text and a vibration. It goes away after about 2 seconds or on a tap, and lands on the exercise screen
 
 ## 5. Counter tab
-A switch between two modes. Each keeps its own state until reset, including after closing the app. No history, no timer. The screen stays awake only while this tab is open.
+A switch between two modes. Each keeps its own state until reset, including after closing the app, and the tab reopens in the mode last used. No history, no timer. The screen stays awake only while this tab is open.
 
 Reset needs a second tap to confirm, in both modes. After the first tap the button reads "Tap to confirm" for 3 seconds. Tapping anything else cancels it.
 
