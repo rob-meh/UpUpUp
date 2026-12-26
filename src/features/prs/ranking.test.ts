@@ -38,13 +38,16 @@ describe('weight', () => {
   });
 
   it('headlines the heaviest at any rep count', () => {
-    expect(headline(all, rank('weight'))).toBe(single);
+    expect(headline(all, rank('weight'))).toEqual({
+      group: { kind: 'reps', reps: 1 },
+      entry: single,
+    });
   });
 
   it('headlines the most reps when the heaviest weight is shared', () => {
     const double = entry({ weight: 315, reps: 2 });
-    expect(headline([single, double], rank('weight'))).toBe(double);
-    expect(headline([double, single], rank('weight'))).toBe(double);
+    expect(headline([single, double], rank('weight'))?.entry).toBe(double);
+    expect(headline([double, single], rank('weight'))?.entry).toBe(double);
   });
 });
 
@@ -56,11 +59,11 @@ describe('time', () => {
     expect(bestsByGroup([slow, fast], rank('time'))).toEqual([
       { group: { kind: 'all' }, entry: fast },
     ]);
-    expect(headline([fast, slow], rank('time'))).toBe(fast);
+    expect(headline([fast, slow], rank('time'))?.entry).toBe(fast);
   });
 
   it('takes the highest when longer wins', () => {
-    expect(headline([slow, fast], rank('time', 'longer'))).toBe(slow);
+    expect(headline([slow, fast], rank('time', 'longer'))?.entry).toBe(slow);
   });
 
   const km = entry({ time: 200, distance: 1, distanceUnit: 'km', date: '2026-01-05' });
@@ -79,6 +82,13 @@ describe('time', () => {
     ]);
   });
 
+  it('takes the highest time in each distance group when longer wins', () => {
+    expect(bestsByGroup([km, meters, short], rank('time', 'longer'))).toEqual([
+      { group: { kind: 'distance', distance: 500, unit: 'm' }, entry: short },
+      { group: { kind: 'distance', distance: 1000, unit: 'm' }, entry: meters },
+    ]);
+  });
+
   it('labels a mixed group with the unit of its best', () => {
     const better = entry({ time: 190, distance: 1000, distanceUnit: 'm' });
     expect(bestsByGroup([km, better], rank('time'))[0]?.group).toEqual({
@@ -90,14 +100,14 @@ describe('time', () => {
 
   it('headlines the current best with the latest date', () => {
     // `meters` is later still, but it is not a current best.
-    expect(headline(all, rank('time'))).toBe(km);
+    expect(headline(all, rank('time'))?.entry).toBe(km);
   });
 
   it('breaks a shared latest date by the one saved last', () => {
     const first = entry({ time: 94, distance: 500, distanceUnit: 'm' });
     const second = entry({ time: 200, distance: 1, distanceUnit: 'km' });
-    expect(headline([first, second], rank('time'))).toBe(second);
-    expect(headline([second, first], rank('time'))).toBe(second);
+    expect(headline([first, second], rank('time'))?.entry).toBe(second);
+    expect(headline([second, first], rank('time'))?.entry).toBe(second);
   });
 });
 
@@ -108,7 +118,7 @@ describe.each(['reps', 'calories'] as const)('%s', (measure) => {
     expect(bestsByGroup([high, low], rank(measure))).toEqual([
       { group: { kind: 'all' }, entry: high },
     ]);
-    expect(headline([low, high], rank(measure))).toBe(high);
+    expect(headline([low, high], rank(measure))?.entry).toBe(high);
   });
 });
 
@@ -116,7 +126,7 @@ describe('distance', () => {
   it('compares lengths, not the typed numbers', () => {
     const meters = entry({ distance: 1600, distanceUnit: 'm' });
     const mile = entry({ distance: 1, distanceUnit: 'mi' });
-    expect(headline([meters, mile], rank('distance'))).toBe(mile);
+    expect(headline([meters, mile], rank('distance'))?.entry).toBe(mile);
   });
 });
 
@@ -125,7 +135,7 @@ describe('equal bests', () => {
     const later = entry({ reps: 10, date: '2026-02-01' });
     const earlier = entry({ reps: 10, date: '2026-01-01' });
     const savedAfter = entry({ reps: 10, date: '2026-01-01' });
-    expect(headline([later, savedAfter, earlier], rank('reps'))).toBe(earlier);
+    expect(headline([later, savedAfter, earlier], rank('reps'))?.entry).toBe(earlier);
   });
 });
 
@@ -174,6 +184,14 @@ describe('isNewBest', () => {
     const quicker = entry({ time: 290 });
     expect(isNewBest(quicker, others, rank('time'), added)).toBe(true);
     expect(isNewBest(quicker, others, rank('time', 'longer'), added)).toBe(false);
+  });
+
+  it('compares lengths on a distance-ranked exercise', () => {
+    const others = [entry({ distance: 1000, distanceUnit: 'm' })];
+    const further = entry({ distance: 1.5, distanceUnit: 'km' });
+    const same = entry({ distance: 1, distanceUnit: 'km' });
+    expect(isNewBest(further, others, rank('distance'), added)).toBe(true);
+    expect(isNewBest(same, others, rank('distance'), added)).toBe(false);
   });
 
   it('treats 1 km and 1000 m as one group', () => {

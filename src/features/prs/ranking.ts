@@ -85,10 +85,10 @@ export function bestsByGroup<E extends Entry>(entries: readonly E[], ranking: Ra
     .map(([, entry]) => ({ group: groupOf(entry, measure, hasDistances), entry }));
 }
 
-/** The entry whose score stands for the whole exercise, or null if there is none. */
-export function headline<E extends Entry>(entries: readonly E[], ranking: Ranking): E | null {
-  const bests = bestsByGroup(entries, ranking).map((best) => best.entry);
-  bests.sort((a, b) => {
+/** The best whose score stands for the whole exercise, or null if there is none. */
+export function headline<E extends Entry>(entries: readonly E[], ranking: Ranking): Best<E> | null {
+  const bests = bestsByGroup(entries, ranking);
+  bests.sort(({ entry: a }, { entry: b }) => {
     // Heaviest at any rep count, then the most reps.
     if (ranking.measure === 'weight') {
       return compareScores(b, a, ranking) || (b.reps ?? 1) - (a.reps ?? 1);
