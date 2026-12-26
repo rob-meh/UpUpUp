@@ -16,31 +16,41 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd
 - takeScreenshot: screen-prs
 
-- tapOn:
-    id: tab-counter
-- extendedWaitUntil:
-    visible:
-      id: screen-title
-      text: Counter
-    timeout: 15000
+# On the runner a tap is sometimes ignored right after loading, so each tab gets retries
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: tab-counter
+      - extendedWaitUntil:
+          visible:
+            id: screen-title
+            text: Counter
+          timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: screen-counter
 
-- tapOn:
-    id: tab-plates
-- extendedWaitUntil:
-    visible:
-      id: screen-title
-      text: Plates
-    timeout: 15000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: tab-plates
+      - extendedWaitUntil:
+          visible:
+            id: screen-title
+            text: Plates
+          timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: screen-plates
 
 # Back to the first tab, so all three have been opened by tapping
-- tapOn:
-    id: tab-prs
-- extendedWaitUntil:
-    visible:
-      id: screen-title
-      text: PRs
-    timeout: 15000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: tab-prs
+      - extendedWaitUntil:
+          visible:
+            id: screen-title
+            text: PRs
+          timeout: 15000

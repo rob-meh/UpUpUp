@@ -133,7 +133,6 @@ jobs:
           # The parameters keep Expo Go's first-launch screen and floating button away
           maestro --device "$UDID" test \
             --debug-output "$RUNNER_TEMP/maestro-debug" --flatten-debug-output \
-            --test-output-dir "$RUNNER_TEMP/maestro-output" \
             -e "EXPO_URL=exp://127.0.0.1:8081?__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1" \
             "$GITHUB_WORKSPACE/.maestro/tabs.yaml"
 
@@ -142,7 +141,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          find "$RUNNER_TEMP/maestro-output" -name 'screen-*.png' -exec cp {} "$RUNNER_TEMP/shots/" \; || true
+          find "$HOME/.maestro" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/maestro-debug" \
+            -name 'screen-*.png' -not -path '*/node_modules/*' -print \
+            -exec cp {} "$RUNNER_TEMP/shots/" \; || true
           ls -l "$RUNNER_TEMP/shots"
 
       # One upload per picture, not zipped, so a phone can open it directly. The artifact
@@ -195,7 +196,6 @@ jobs:
           path: |
             ${{ runner.temp }}/metro.log
             ${{ runner.temp }}/maestro-debug
-            ${{ runner.temp }}/maestro-output
             ${{ runner.temp }}/maestro-debug-final.png
           overwrite: true
           retention-days: 14
