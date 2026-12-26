@@ -41,13 +41,19 @@ const styles = StyleSheet.create({
     // minHeight, so large accessibility text makes the button grow, not clip.
     minHeight: sizes.mainButton.height,
     borderRadius: sizes.mainButton.borderRadius,
+    paddingHorizontal: sizes.mainButton.paddingHorizontal,
     alignItems: 'center',
     justifyContent: 'center',
   },
   main: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.surface },
   disabled: { opacity: sizes.disabledOpacity },
-  label: { fontSize: sizes.mainButton.fontSize, fontWeight: sizes.mainButton.fontWeight },
+  label: {
+    fontSize: sizes.mainButton.fontSize,
+    fontWeight: sizes.mainButton.fontWeight,
+    // Centers each line of a label that wraps.
+    textAlign: 'center',
+  },
   mainLabel: { color: colors.onAccent },
   secondaryLabel: { color: colors.text },
 });

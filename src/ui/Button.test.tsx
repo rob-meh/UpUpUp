@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 
 import { MainButton, SecondaryButton } from './Button';
+import { sizes } from './theme';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -21,6 +22,7 @@ test('tapping the main button vibrates lightly and calls onPress', async () => {
   expect(onPress).toHaveBeenCalledTimes(1);
   expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
   expect(button()).toBeEnabled();
+  expect(button()).not.toHaveStyle({ opacity: sizes.disabledOpacity });
 });
 
 test('the main button works when the phone cannot vibrate', async () => {
@@ -55,4 +57,5 @@ test.each([
   expect(onPress).not.toHaveBeenCalled();
   expect(Haptics.impactAsync).not.toHaveBeenCalled();
   expect(button()).toBeDisabled();
+  expect(button()).toHaveStyle({ opacity: sizes.disabledOpacity });
 });

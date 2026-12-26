@@ -16,7 +16,12 @@ export function Chip({ label, selected, onPress, disabled = false }: Props) {
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.chip, selected && styles.selected, disabled && styles.disabled]}
+      style={[
+        styles.chip,
+        selected && styles.selected,
+        // A locked-on chip is not faded: its label has to stay readable.
+        disabled && !selected && styles.disabled,
+      ]}
     >
       <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
     </Pressable>
