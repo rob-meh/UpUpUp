@@ -167,6 +167,8 @@ Using both together:
 - Bests are calculated from entries, not stored
 - Counter state and bar choice are saved locally
 - SQLite with plain SQL (`expo-sqlite`, no ORM) and versioned migrations; updates must never lose data
+- An older version of the app that finds a newer database carries on and leaves it untouched
+- If a migration fails at startup, the app stops with an error and the data stays as it was
 
 ## 8. Engineering
 - TypeScript strict, ESLint, Prettier, Jest
