@@ -128,9 +128,10 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 ### 6.2 Target weight
 - Per side = (target − bar) ÷ 2
 - Fill with the largest plate that fits, from 45 down. **Never use 55s** (the gym has only two)
-- If not exact, show the closest weight below and say so
-- If the target is below the bar weight, say so
-- Targets go up to 1,000 lb, with up to one decimal place. Above that, say it is more than the bar can hold
+- If not exact, show the closest weight below and say so: "Closest below: 225 lb"
+- If the target is below the bar weight, say so and show the empty bar: "Below the 45 lb bar" (naming the current bar)
+- Targets go up to 1,000 lb, with up to one decimal place. Above that, show the empty bar and say "More than the bar can hold"
+- Erasing the target box keeps the current plates
 
 | Target | Bar | Per side | Result |
 |---|---|---|---|
