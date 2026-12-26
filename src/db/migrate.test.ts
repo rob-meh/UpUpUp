@@ -92,6 +92,22 @@ test('a migration that orphans entries is rolled back', () => {
   expect(rows(db, 'exercises')).toHaveLength(1);
 });
 
+test.each(['PRAGMA user_version = 1', 'COMMIT'])('nothing is kept when %s fails', (failing) => {
+  const { db } = openTestDatabase();
+  const broken: Database = {
+    ...db,
+    execSync: (sql) => {
+      if (sql === failing) throw new Error('disk full');
+      db.execSync(sql);
+    },
+  };
+
+  expect(() => migrate(broken, ['CREATE TABLE first (id INTEGER)'])).toThrow('disk full');
+
+  expect(version(db)).toBe(0);
+  expect(schema(db)).toEqual([]);
+});
+
 test('the original error survives a failing rollback', () => {
   const { db } = openTestDatabase();
   const broken: Database = {
@@ -141,6 +157,22 @@ test('an entry without an exercise is rejected', () => {
       "INSERT INTO entries (exercise_id, date, reps, saved_at) VALUES (9, '2026-01-02', 1, 1)",
     ),
   ).toThrow('FOREIGN KEY');
+});
+
+test('a second exercise with the same name key is rejected', () => {
+  const db = withData();
+
+  expect(() =>
+    db.execSync(`INSERT INTO exercises (name, name_key, ranking_measure, last_measures)
+      VALUES ('BACK SQUAT', 'back squat', 'weight', '["weight","reps"]')`),
+  ).toThrow('UNIQUE');
+});
+
+test('an exercise with entries cannot be deleted, so no entry is lost with it', () => {
+  const db = withData();
+
+  expect(() => db.execSync('DELETE FROM exercises')).toThrow('FOREIGN KEY');
+  expect(rows(db, 'entries')).toHaveLength(2);
 });
 
 test.each([

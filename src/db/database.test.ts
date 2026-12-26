@@ -19,4 +19,6 @@ test('keeps the connection only once it has migrated', () => {
   expect(openAppDatabase()).toBe(db);
   expect(openAppDatabase()).toBe(db);
   expect(open).toHaveBeenCalledTimes(2);
+  // A different name would open an empty database.
+  expect(open).toHaveBeenCalledWith('upupup.db');
 });

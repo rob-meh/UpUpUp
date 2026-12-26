@@ -4,6 +4,10 @@ import { StatusBar } from 'expo-status-bar';
 import { openAppDatabase } from '../db/database';
 import { colors } from '../ui/theme';
 
+// Expo Router shows this instead of the app when the layout throws, with the error and Retry.
+// Without it a release build just closes.
+export { ErrorBoundary } from 'expo-router';
+
 // The navigators (screen backgrounds, tab bar) take their colors from here.
 const theme = {
   ...DarkTheme,
@@ -18,7 +22,7 @@ const theme = {
 };
 
 export default function RootLayout() {
-  // Migrates before any screen shows. A failure stops the app, leaving the data as it was.
+  // Migrates before any screen shows. A failure shows the error, leaving the data as it was.
   openAppDatabase();
 
   return (
