@@ -9,13 +9,15 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.mutedText,
+        // Large accessibility text would cut off the labels.
+        tabBarAllowFontScaling: false,
         // Text-only tabs: without an icon the navigator draws a placeholder.
         tabBarIcon: () => null,
         tabBarIconStyle: { display: 'none' },
         tabBarLabelStyle: {
           fontSize: sizes.tabLabel.fontSize,
           fontWeight: sizes.tabLabel.fontWeight,
-          // The tap area is as tall as its content plus 5 pt above and below.
+          // Only centers the text: the tap area (flex: 1) already fills the bar.
           lineHeight: sizes.tabLabel.height - 10,
         },
       }}
