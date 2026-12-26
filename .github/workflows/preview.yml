@@ -1,0 +1,78 @@
+name: Preview
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# A newer push replaces the preview still being published for the same pull request
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # Forks get no secrets, so they can't publish
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v9
+        with:
+          eas-version: 28.x
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Install dependencies
+        run: npm ci
+      - name: Publish update
+        id: publish
+        uses: expo/expo-github-action/preview@v9
+        with:
+          command: >-
+            eas update
+            --branch pr-${{ github.event.pull_request.number }}
+            --message ${{ github.event.pull_request.head.sha }}
+            --platform ios
+          # The next step writes the comment, to include the address Expo Go opens
+          comment: false
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          PAGE: ${{ steps.publish.outputs.link }}
+          QR: ${{ steps.publish.outputs.qr }}
+        run: |
+          set -euo pipefail
+          address=$(curl -fsS "$QR&format=url")
+          marker='<!-- expo-preview -->'
+          body=$(cat <<BODY
+          $marker
+          ### Expo preview
+
+          Commit $COMMIT
+
+          **[Open the preview page on expo.dev]($PAGE)**
+
+          Or copy this address and paste it into Safari:
+
+          \`\`\`
+          $address
+          \`\`\`
+
+          <img src="$QR" width="250" alt="QR code for the preview">
+          BODY
+          )
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" \
+            | sed -n 1p)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" --silent
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" --silent
+          fi

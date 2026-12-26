@@ -14,6 +14,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 ### 2.1 Living with Expo Go
 - The App Store version of Expo Go runs only the latest Expo SDK (58 in December 2026). When a new SDK comes out, the project must be upgraded or it stops opening
 - Every pull request publishes a preview that opens in Expo Go. Merging to `main` publishes the everyday version
+- The preview comment on a pull request has a link to the preview's page on expo.dev, a QR code, and the `exp://` address as text to copy. Pull requests from forks get no preview
 - Expo Go may need a connection to open the app, so offline use can only be fully tested in a real build
 - PRs logged in Expo Go are **test data**. They will not carry over to the real app
 
