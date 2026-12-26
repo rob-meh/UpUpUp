@@ -55,7 +55,7 @@ function compareEntries(a: Entry, b: Entry, ranking: Ranking): number {
 
 /** Entries with the same key compete with each other. Lower keys are listed first. */
 function groupKey(entry: Entry, measure: Measure): number {
-  // A weight entry without reps counts as a single.
+  // Every entry with a weight has reps (SPEC.md 4.3); `?? 1` only satisfies the type.
   if (measure === 'weight') return entry.reps ?? 1;
   if (measure === 'time') return metersOf(entry) ?? Number.POSITIVE_INFINITY;
   return 0;

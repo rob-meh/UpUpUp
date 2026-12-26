@@ -60,8 +60,8 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 
 - Only the chosen measures show fields
 - The measure the exercise is ranked by is required: its chip stays on, and Save is disabled until it is filled in
-- Other measures are optional; a blank one is not saved
-- Weight-ranked entries always have reps, starting at 1 and never blank
+- Other measures are optional; a blank one is not saved (reps are never blank while Weight is on)
+- Any entry with a weight has reps, whatever the exercise is ranked by. When Weight is on, Reps is on too, filled in, starting at 1 and never blank
 - Remember each exercise's chosen measures
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
 - Entries that are not bests are still saved

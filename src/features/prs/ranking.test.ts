@@ -47,12 +47,6 @@ describe('weight', () => {
     expect(headline([double, single], rank('weight'))).toBe(double);
   });
 
-  it('counts missing reps as one', () => {
-    const bare = entry({ weight: 320 });
-    expect(bestsByGroup([single, bare], rank('weight'))).toEqual([
-      { group: { kind: 'reps', reps: 1 }, entry: bare },
-    ]);
-  });
 });
 
 describe('time', () => {
