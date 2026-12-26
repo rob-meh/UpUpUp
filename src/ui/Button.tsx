@@ -1,0 +1,53 @@
+import * as Haptics from 'expo-haptics';
+import { Pressable, StyleSheet, Text } from 'react-native';
+
+import { colors, sizes } from './theme';
+
+type Props = { label: string; onPress: () => void; disabled?: boolean };
+
+export function MainButton({ label, onPress, disabled = false }: Props) {
+  function handlePress() {
+    // Not awaited: the tap must not wait for the vibration, and a phone that
+    // can't vibrate is not an error worth showing.
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
+  }
+
+  return <Button label={label} onPress={handlePress} disabled={disabled} main />;
+}
+
+export function SecondaryButton({ label, onPress, disabled = false }: Props) {
+  return <Button label={label} onPress={onPress} disabled={disabled} />;
+}
+
+function Button({ label, onPress, disabled, main }: Props & { main?: boolean }) {
+  return (
+    // Pressable is React Native's bare touchable: it has no look of its own.
+    <Pressable
+      accessibilityRole="button"
+      // VoiceOver reads a disabled button as "dimmed".
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.button, main ? styles.main : styles.secondary, disabled && styles.disabled]}
+    >
+      <Text style={[styles.label, main ? styles.mainLabel : styles.secondaryLabel]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    // minHeight, so large accessibility text makes the button grow, not clip.
+    minHeight: sizes.mainButton.height,
+    borderRadius: sizes.mainButton.borderRadius,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  main: { backgroundColor: colors.accent },
+  secondary: { backgroundColor: colors.surface },
+  disabled: { opacity: sizes.disabledOpacity },
+  label: { fontSize: sizes.mainButton.fontSize, fontWeight: sizes.mainButton.fontWeight },
+  mainLabel: { color: colors.onAccent },
+  secondaryLabel: { color: colors.text },
+});
