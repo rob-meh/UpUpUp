@@ -81,7 +81,7 @@ export function bestsByGroup<E extends Entry>(entries: readonly E[], ranking: Ra
   }
   const hasDistances = entries.some((entry) => metersOf(entry) !== null);
   return [...bests]
-    .sort(([a], [b]) => (a === b ? 0 : a < b ? -1 : 1))
+    .sort(([a], [b]) => a - b)
     .map(([, entry]) => ({ group: groupOf(entry, measure, hasDistances), entry }));
 }
 
@@ -101,18 +101,13 @@ export function headline<E extends Entry>(entries: readonly E[], ranking: Rankin
 }
 
 /**
- * Whether saving `entry` earns "HELL YEA!". `others` are the exercise's entries
- * from before the save.
+ * Whether saving the new `entry` earns "HELL YEA!". `others` are the exercise's entries
+ * from before the save. Edits never earn it, so don't call this for one.
  */
-export function isNewBest(
-  entry: Entry,
-  others: readonly Entry[],
-  ranking: Ranking,
-  { isEdit }: { isEdit: boolean },
-): boolean {
+export function isNewBest(entry: Entry, others: readonly Entry[], ranking: Ranking): boolean {
   const { measure } = ranking;
-  // Never for an edit, or for the first entry of a new exercise.
-  if (isEdit || others.length === 0 || valueOf(entry, measure) === null) return false;
+  // Never for the first entry of a new exercise.
+  if (others.length === 0 || valueOf(entry, measure) === null) return false;
   const key = groupKey(entry, measure);
   return others
     .filter((other) => valueOf(other, measure) !== null && groupKey(other, measure) === key)

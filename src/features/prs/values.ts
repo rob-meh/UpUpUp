@@ -13,17 +13,12 @@ function parsePositive(text: string, maxDecimals: number): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function round(value: number, decimals: number): number {
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
-}
-
 export function parseWeight(text: string): number | null {
   return parsePositive(text, 1);
 }
 
 export function formatWeight(pounds: number): string {
-  return String(round(pounds, 1));
+  return String(pounds);
 }
 
 function joinTime(hours: number, minutes: number, seconds: number): string {
@@ -61,8 +56,9 @@ export function parseTimeDigits(digits: string): number | null {
 }
 
 export function formatTime(totalSeconds: number): string {
-  const whole = Math.round(totalSeconds);
-  return joinTime(Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor(totalSeconds / 60) % 60;
+  return joinTime(hours, minutes, totalSeconds % 60);
 }
 
 /** The number as typed. The unit is chosen and stored separately. */
@@ -71,10 +67,10 @@ export function parseDistance(text: string): number | null {
 }
 
 export function formatDistance(value: number, unit: DistanceUnit): string {
-  return `${round(value, 2)} ${unit}`;
+  return `${value} ${unit}`;
 }
 
 /** For comparing and grouping only. Rounded so that float error can't split equal lengths. */
 export function distanceInMeters(value: number, unit: DistanceUnit): number {
-  return round(value * METERS_PER_UNIT[unit], 5);
+  return Math.round(value * METERS_PER_UNIT[unit] * 1e5) / 1e5;
 }
