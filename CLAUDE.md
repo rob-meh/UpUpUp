@@ -16,13 +16,24 @@ Rob does everything from a phone: no Mac, no Xcode, no local terminal. Never giv
 
 ## Working in small increments
 - **Never build the whole app, or a whole feature, in one go**
-- One issue per session: Rob starts a fresh session for the next one
+- One issue per developer agent. Rob says which issues to start; independent ones can run at the same time
 - Each issue is one small, testable change with its own acceptance criteria. If it covers more than one behaviour or screen, split it first
-- Before coding, post a short plan and wait for approval
+- Follow the workflow below for every issue
 - Stay within the issue. Log anything else you notice as a new issue
-- When the pull request is open, **stop**. Do not start the next issue
+- When an issue's workflow is finished, **stop**. Do not start another issue
 - If a session gets long before the work is done, record what is done and what is left on the issue, then stop
 - Each issue must make sense to a new session from the issue, SPEC.md and CLAUDE.md alone
+
+## Workflow for each issue
+The main session runs these agents:
+1. A planning agent writes a short plan
+2. A second agent reviews the plan. The planner revises it until the reviewer approves
+3. A developer agent builds it and opens the pull request
+4. A new agent on the Opus model reviews the pull request and posts its comments on it
+5. The developer agent fixes what the comments raise
+6. Rob tries it on the phone and merges
+
+Rob doesn't approve plans. Still ask Rob about gaps or conflicts in SPEC.md, new dependencies, and anything that needs Rob's accounts or settings.
 
 ## Git and pull requests
 - One branch and one pull request per issue. Put `Closes #N` in the description
