@@ -18,6 +18,7 @@ export default function TabsLayout() {
           fontSize: sizes.tabLabel.fontSize,
           fontWeight: sizes.tabLabel.fontWeight,
           // Only centers the text: the tap area (flex: 1) already fills the bar.
+          // The 10 is the navigator's own padding, 5 above and 5 below.
           lineHeight: sizes.tabLabel.height - 10,
         },
       }}

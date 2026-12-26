@@ -20,8 +20,6 @@ function rank(measure: Ranking['measure'], timeDirection: Ranking['timeDirection
   return { measure, timeDirection };
 }
 
-const added = { isEdit: false };
-
 describe('weight', () => {
   const single = entry({ weight: 315, reps: 1 });
   const five = entry({ weight: 275, reps: 5 });
@@ -153,50 +151,49 @@ describe('isNewBest', () => {
 
   it('needs to beat the best, not match it', () => {
     const weight = rank('weight');
-    expect(isNewBest(entry({ weight: 305, reps: 1 }), [squat], weight, added)).toBe(true);
-    expect(isNewBest(entry({ weight: 300, reps: 1 }), [squat], weight, added)).toBe(false);
-    expect(isNewBest(entry({ weight: 295, reps: 1 }), [squat], weight, added)).toBe(false);
+    expect(isNewBest(entry({ weight: 305, reps: 1 }), [squat], weight)).toBe(true);
+    expect(isNewBest(entry({ weight: 300, reps: 1 }), [squat], weight)).toBe(false);
+    expect(isNewBest(entry({ weight: 295, reps: 1 }), [squat], weight)).toBe(false);
   });
 
   it('counts the first entry of a new group', () => {
-    expect(isNewBest(entry({ weight: 100, reps: 8 }), [squat], rank('weight'), added)).toBe(true);
+    expect(isNewBest(entry({ weight: 100, reps: 8 }), [squat], rank('weight'))).toBe(true);
     const row = entry({ time: 100, distance: 500, distanceUnit: 'm' });
-    expect(isNewBest(entry({ time: 500 }), [row], rank('time'), added)).toBe(true);
+    expect(isNewBest(entry({ time: 500 }), [row], rank('time'))).toBe(true);
   });
 
   it('never counts the first entry of a new exercise', () => {
-    expect(isNewBest(squat, [], rank('weight'), added)).toBe(false);
+    expect(isNewBest(squat, [], rank('weight'))).toBe(false);
   });
 
-  it('never counts an edit', () => {
-    const better = entry({ weight: 400, reps: 1 });
-    expect(isNewBest(better, [squat], rank('weight'), { isEdit: true })).toBe(false);
+  it('never counts an entry without the ranked measure', () => {
+    expect(isNewBest(entry({ reps: 5 }), [squat], rank('weight'))).toBe(false);
   });
 
   it('judges a backdated entry against every date', () => {
     const backdated = (weight: number) => entry({ weight, reps: 1, date: '2025-01-01' });
-    expect(isNewBest(backdated(305), [squat], rank('weight'), added)).toBe(true);
-    expect(isNewBest(backdated(295), [squat], rank('weight'), added)).toBe(false);
+    expect(isNewBest(backdated(305), [squat], rank('weight'))).toBe(true);
+    expect(isNewBest(backdated(295), [squat], rank('weight'))).toBe(false);
   });
 
   it('follows the time direction', () => {
     const others = [entry({ time: 300 })];
     const quicker = entry({ time: 290 });
-    expect(isNewBest(quicker, others, rank('time'), added)).toBe(true);
-    expect(isNewBest(quicker, others, rank('time', 'longer'), added)).toBe(false);
+    expect(isNewBest(quicker, others, rank('time'))).toBe(true);
+    expect(isNewBest(quicker, others, rank('time', 'longer'))).toBe(false);
   });
 
   it('compares lengths on a distance-ranked exercise', () => {
     const others = [entry({ distance: 1000, distanceUnit: 'm' })];
     const further = entry({ distance: 1.5, distanceUnit: 'km' });
     const same = entry({ distance: 1, distanceUnit: 'km' });
-    expect(isNewBest(further, others, rank('distance'), added)).toBe(true);
-    expect(isNewBest(same, others, rank('distance'), added)).toBe(false);
+    expect(isNewBest(further, others, rank('distance'))).toBe(true);
+    expect(isNewBest(same, others, rank('distance'))).toBe(false);
   });
 
   it('treats 1 km and 1000 m as one group', () => {
     const others = [entry({ time: 200, distance: 1, distanceUnit: 'km' })];
     const same = entry({ time: 200, distance: 1000, distanceUnit: 'm' });
-    expect(isNewBest(same, others, rank('time'), added)).toBe(false);
+    expect(isNewBest(same, others, rank('time'))).toBe(false);
   });
 });

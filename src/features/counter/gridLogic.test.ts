@@ -20,6 +20,10 @@ function type(grid: Grid, ...digits: Digit[]): Grid {
   return digits.reduce(typeDigit, grid);
 }
 
+function firstCell(grid: Grid) {
+  return grid.rounds[0]?.[0];
+}
+
 /** Fills round after round using the digit keys and Next. */
 function filled(...values: Digit[]): Grid {
   return values.reduce((grid, value, i) => typeDigit(i ? next(grid) : grid, value), createGrid());
@@ -50,23 +54,23 @@ describe('selecting a cell', () => {
 
 describe('digits', () => {
   it('append to each other', () => {
-    expect(type(createGrid(), 1, 0, 5).rounds[0][0]).toBe(105);
+    expect(firstCell(type(createGrid(), 1, 0, 5))).toBe(105);
   });
 
   it('replace the value when typed first after selecting', () => {
     const grid = selectCell(type(createGrid(), 2, 2), 0, 0);
-    expect(type(grid, 7).rounds[0][0]).toBe(7);
-    expect(type(grid, 7, 1).rounds[0][0]).toBe(71);
+    expect(firstCell(type(grid, 7))).toBe(7);
+    expect(firstCell(type(grid, 7, 1))).toBe(71);
   });
 
   it('are ignored when they would take the cell over 999', () => {
-    expect(type(createGrid(), 9, 9, 9, 9).rounds[0][0]).toBe(999);
-    expect(type(createGrid(), 1, 0, 0, 0).rounds[0][0]).toBe(100);
+    expect(firstCell(type(createGrid(), 9, 9, 9, 9))).toBe(999);
+    expect(firstCell(type(createGrid(), 1, 0, 0, 0))).toBe(100);
   });
 
   it('can enter a zero', () => {
-    expect(type(createGrid(), 0).rounds[0][0]).toBe(0);
-    expect(type(createGrid(), 0, 5).rounds[0][0]).toBe(5);
+    expect(firstCell(type(createGrid(), 0))).toBe(0);
+    expect(firstCell(type(createGrid(), 0, 5))).toBe(5);
   });
 
   it('do not change the grid passed in', () => {
@@ -78,40 +82,40 @@ describe('digits', () => {
 
 describe('+1 and +5', () => {
   it('add to a blank cell', () => {
-    expect(addToCell(createGrid(), 5).rounds[0][0]).toBe(5);
+    expect(firstCell(addToCell(createGrid(), 5))).toBe(5);
   });
 
   it('add to the value of a cell just selected', () => {
     const grid = selectCell(type(createGrid(), 1, 2), 0, 0);
-    expect(addToCell(grid, 1).rounds[0][0]).toBe(13);
+    expect(firstCell(addToCell(grid, 1))).toBe(13);
   });
 
   it('are followed by appending digits', () => {
-    expect(type(addToCell(createGrid(), 5), 3).rounds[0][0]).toBe(53);
+    expect(firstCell(type(addToCell(createGrid(), 5), 3))).toBe(53);
   });
 
   it('stop at 999', () => {
     const grid = type(createGrid(), 9, 9, 7);
-    expect(addToCell(grid, 5).rounds[0][0]).toBe(999);
-    expect(addToCell(addToCell(grid, 5), 1).rounds[0][0]).toBe(999);
+    expect(firstCell(addToCell(grid, 5))).toBe(999);
+    expect(firstCell(addToCell(addToCell(grid, 5), 1))).toBe(999);
   });
 });
 
 describe('backspace', () => {
   it('deletes the last digit, even right after selecting', () => {
     const grid = selectCell(type(createGrid(), 1, 2, 3), 0, 0);
-    expect(backspace(grid).rounds[0][0]).toBe(12);
-    expect(type(backspace(grid), 4).rounds[0][0]).toBe(124);
+    expect(firstCell(backspace(grid))).toBe(12);
+    expect(firstCell(type(backspace(grid), 4))).toBe(124);
   });
 
   it('leaves the cell blank after the only digit, and stays blank', () => {
     const grid = backspace(type(createGrid(), 4));
-    expect(grid.rounds[0][0]).toBeNull();
-    expect(backspace(grid).rounds[0][0]).toBeNull();
+    expect(firstCell(grid)).toBeNull();
+    expect(firstCell(backspace(grid))).toBeNull();
   });
 
   it('turns 10 into 1', () => {
-    expect(backspace(type(createGrid(), 1, 0)).rounds[0][0]).toBe(1);
+    expect(firstCell(backspace(type(createGrid(), 1, 0)))).toBe(1);
   });
 });
 
@@ -202,13 +206,13 @@ describe('columns', () => {
   it('keeps the same cell selected when a later column is removed', () => {
     const grid = removeColumn(type(selectCell(three, 0, 0), 4), 2);
     expect(grid.selected).toEqual({ round: 0, column: 0 });
-    expect(type(grid, 5).rounds[0][0]).toBe(45);
+    expect(firstCell(type(grid, 5))).toBe(45);
   });
 
   it('selects the neighbour that takes the place of a removed selected column', () => {
     const grid = removeColumn(selectCell(three, 0, 0), 0);
     expect(grid.selected).toEqual({ round: 0, column: 0 });
-    expect(type(grid, 5).rounds[0][0]).toBe(5);
+    expect(firstCell(type(grid, 5))).toBe(5);
   });
 
   it('selects the column before when the selected last column is removed', () => {
@@ -224,7 +228,7 @@ describe('columns', () => {
 
   it('replaces the value of the neighbour that takes over the selection', () => {
     const typed = type(selectCell(filled(1, 2), 0, 0), 4);
-    expect(type(removeColumn(typed, 0), 5).rounds[0][0]).toBe(5);
+    expect(firstCell(type(removeColumn(typed, 0), 5))).toBe(5);
   });
 });
 

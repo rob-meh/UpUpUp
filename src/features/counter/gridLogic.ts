@@ -47,7 +47,7 @@ export function selectCell(grid: Grid, round: number, column: number): Grid {
 }
 
 function selectedValue(grid: Grid): Cell {
-  return grid.rounds[grid.selected.round][grid.selected.column];
+  return grid.rounds[grid.selected.round]?.[grid.selected.column] ?? null;
 }
 
 function setSelected(grid: Grid, value: Cell): Grid {
@@ -111,7 +111,7 @@ export function removeColumn(grid: Grid, column: number): Grid {
     columns,
     rounds: grid.rounds.map((cells) => cells.filter((_, c) => c !== column)),
     selected: { round: selected.round, column: Math.min(shifted, columns.length - 1) },
-    replaceOnDigit: selected.column === column ? true : grid.replaceOnDigit,
+    replaceOnDigit: selected.column === column || grid.replaceOnDigit,
   };
 }
 
@@ -124,11 +124,11 @@ function sum(cells: Cell[]): number {
 }
 
 export function roundTotal(grid: Grid, round: number): number {
-  return sum(grid.rounds[round]);
+  return sum(grid.rounds[round] ?? []);
 }
 
 export function columnTotal(grid: Grid, column: number): number {
-  return sum(grid.rounds.map((cells) => cells[column]));
+  return sum(grid.rounds.map((cells) => cells[column] ?? null));
 }
 
 export function grandTotal(grid: Grid): number {
