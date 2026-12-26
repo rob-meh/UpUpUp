@@ -39,6 +39,8 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 | Reps, calories, distance | Highest value |
 
 - Order: most recently updated first. "Updated" means when an entry was last saved, not the entry's date
+- Heaviest weight shared by several rep counts: show the most reps
+- Grouped by distance, and several current bests share the latest date: show the one saved last
 
 ### 4.2 Exercise screen
 - Name, then the best for each group (rep count or distance): every group, three to a row, lowest first
@@ -59,8 +61,8 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 
 - Only the chosen measures show fields
 - The measure the exercise is ranked by is required: its chip stays on, and Save is disabled until it is filled in
-- Other measures are optional; a blank one is not saved
-- Weight-ranked entries always have reps, starting at 1 and never blank
+- Other measures are optional; a blank one is not saved (reps are never blank while Weight is on)
+- Any entry with a weight has reps, whatever the exercise is ranked by. When Weight is on, Reps is on too, filled in, starting at 1 and never blank
 - Remember each exercise's chosen measures
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
 - Entries that are not bests are still saved
@@ -83,6 +85,9 @@ Entering values:
 - Time: faster wins unless the user picks longer
 - The ranking can be changed later from the exercise screen, but only to a measure that every entry has. Bests update straight away and no data is lost
 - Grouping: weight-ranked exercises group by reps; time-ranked exercises with distances group by distance, and entries without one go in a "No distance" group; others are ungrouped
+- The "No distance" group goes last
+- A distance group that mixes units (1 km and 1000 m) is labelled with the best entry's unit
+- Equal bests: the earliest date counts, then the earliest saved
 - Never add different units together into one score
 - Names match ignoring case and extra spaces. The spelling typed first is the one shown
 
