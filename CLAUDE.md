@@ -77,6 +77,8 @@ npm run lint
 npm run typecheck
 npm test
 ```
+An issue that adds or changes a screen also adds or updates a screen test: render it with `renderRouter` from `expo-router/testing-library`, tap and type as a user would, and check what appears (see `src/ui/tabs.test.tsx`). These run without a phone, so they don't catch layout, color or iOS-only problems.
+
 You can't see the app on an iPhone. Say what you tested and what Rob still needs to try.
 
 ## Previews
