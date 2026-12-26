@@ -109,6 +109,10 @@ describe('backspace', () => {
     expect(grid.rounds[0][0]).toBeNull();
     expect(backspace(grid).rounds[0][0]).toBeNull();
   });
+
+  it('turns 10 into 1', () => {
+    expect(backspace(type(createGrid(), 1, 0)).rounds[0][0]).toBe(1);
+  });
 });
 
 describe('Next', () => {
@@ -211,6 +215,16 @@ describe('columns', () => {
     const grid = removeColumn(selectCell(three, 0, 2), 2);
     expect(grid.selected).toEqual({ round: 0, column: 1 });
     expect(grid.replaceOnDigit).toBe(true);
+  });
+
+  it('keeps the selected round when a column is removed', () => {
+    const grid = removeColumn(selectCell(filled(1, 2, 3), 1, 1), 0);
+    expect(grid.selected).toEqual({ round: 1, column: 0 });
+  });
+
+  it('replaces the value of the neighbour that takes over the selection', () => {
+    const typed = type(selectCell(filled(1, 2), 0, 0), 4);
+    expect(type(removeColumn(typed, 0), 5).rounds[0][0]).toBe(5);
   });
 });
 

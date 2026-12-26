@@ -106,7 +106,7 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 - Exercises as columns (short editable names such as `WB`, `HPC`), rounds as rows
 - Start with 2 columns, 1 round and the first cell selected. `+` adds more columns, with no limit. The minimum is 1
 - New columns have a blank name with a grey hint (`Ex 1`, `Ex 2`)
-- Press and hold a name to remove its column, after confirming. Its numbers are dropped. If the selected cell was in it, the neighbouring column is selected
+- Press and hold a name to remove its column, after confirming. Its numbers are dropped. If the selected cell was in it, the column that takes its place is selected, or the one before it if it was last
 - Up to 4 columns fit on screen. With 5 or more, columns keep the 4-column width and scroll sideways, while round numbers and round totals stay fixed. Next scrolls to the selected cell
 - Tap any cell to select it and edit. Cells hold 0 to 999. A digit that would take a cell over 999 is ignored; +1 and +5 stop at 999
 - An empty cell stays blank, including after erasing it, and counts as 0 in totals
