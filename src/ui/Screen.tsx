@@ -11,7 +11,7 @@ export function Screen({ title }: Props) {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
-      <Text accessibilityRole="header" style={styles.title}>
+      <Text testID="screen-title" accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
     </View>

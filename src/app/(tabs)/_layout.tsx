@@ -23,9 +23,12 @@ export default function TabsLayout() {
         },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'PRs' }} />
-      <Tabs.Screen name="counter" options={{ title: 'Counter' }} />
-      <Tabs.Screen name="plates" options={{ title: 'Plates' }} />
+      <Tabs.Screen name="index" options={{ title: 'PRs', tabBarButtonTestID: 'tab-prs' }} />
+      <Tabs.Screen
+        name="counter"
+        options={{ title: 'Counter', tabBarButtonTestID: 'tab-counter' }}
+      />
+      <Tabs.Screen name="plates" options={{ title: 'Plates', tabBarButtonTestID: 'tab-plates' }} />
     </Tabs>
   );
 }
