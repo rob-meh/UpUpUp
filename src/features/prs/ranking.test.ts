@@ -46,7 +46,6 @@ describe('weight', () => {
     expect(headline([single, double], rank('weight'))).toBe(double);
     expect(headline([double, single], rank('weight'))).toBe(double);
   });
-
 });
 
 describe('time', () => {
