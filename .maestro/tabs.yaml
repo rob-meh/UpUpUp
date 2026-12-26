@@ -2,13 +2,17 @@
 # Run by .github/workflows/simulator-qa.yml, which sets EXPO_URL.
 appId: host.exp.Exponent
 ---
-- openLink: ${EXPO_URL}
-# The first screen waits for Expo Go to start and load the app
-- extendedWaitUntil:
-    visible:
-      id: screen-title
-      text: PRs
-    timeout: 120000
+# A freshly booted simulator can time out on the first open, so it gets retries.
+# The first screen waits for Expo Go to load the app.
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: ${EXPO_URL}
+      - extendedWaitUntil:
+          visible:
+            id: screen-title
+            text: PRs
+          timeout: 90000
 - waitForAnimationToEnd
 - takeScreenshot: screen-prs
 
