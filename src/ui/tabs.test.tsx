@@ -24,3 +24,13 @@ test.each([
   expect(app.getPathname()).toBe(path);
   expect(header(name)).toBeOnTheScreen();
 });
+
+// The simulator flow in .maestro/tabs.yaml finds things by these ids.
+test('has the ids the simulator flow looks for', async () => {
+  await renderRouter('./src/app');
+
+  expect(screen.getByTestId('screen-title')).toHaveTextContent('PRs');
+  for (const id of ['tab-prs', 'tab-counter', 'tab-plates']) {
+    expect(screen.getByTestId(id)).toBeOnTheScreen();
+  }
+});

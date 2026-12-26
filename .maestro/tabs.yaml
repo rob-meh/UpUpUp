@@ -1,0 +1,42 @@
+# Opens the app in Expo Go and checks the title of each of the three tabs.
+# Run by .github/workflows/simulator-qa.yml, which sets EXPO_URL.
+appId: host.exp.Exponent
+---
+- openLink: ${EXPO_URL}
+# The first screen waits for Expo Go to start and load the app
+- extendedWaitUntil:
+    visible:
+      id: screen-title
+      text: PRs
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: screen-prs
+
+- tapOn:
+    id: tab-counter
+- extendedWaitUntil:
+    visible:
+      id: screen-title
+      text: Counter
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: screen-counter
+
+- tapOn:
+    id: tab-plates
+- extendedWaitUntil:
+    visible:
+      id: screen-title
+      text: Plates
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: screen-plates
+
+# Back to the first tab, so all three have been opened by tapping
+- tapOn:
+    id: tab-prs
+- extendedWaitUntil:
+    visible:
+      id: screen-title
+      text: PRs
+    timeout: 15000
