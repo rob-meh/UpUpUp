@@ -58,12 +58,18 @@ export const PLAYED = Array.from({ length: Math.round(FIRE_MS / FRAME_MS) }, (_,
 
 // Animations glide between two points. Here every frame holds until just before the next one.
 const JUMP_MS = 0.01;
+/**
+ * How long before the screen's refresh a jump falls: half the time between two at 120 Hz. On the
+ * refresh itself, the screen could catch the sheet halfway through its jump.
+ */
+const EARLY_MS = 1000 / 240;
 
 /** The sheet's movement. It jumps from frame to frame. */
 export function fireKeyframes(fire: Size) {
   const offsets = PLAYED.map((frame) => frameOffset(frame, fire));
+  const startOf = (tick: number) => (tick === 0 ? 0 : tick * FRAME_MS - EARLY_MS);
   return {
-    times: offsets.flatMap((_, tick) => [tick * FRAME_MS, (tick + 1) * FRAME_MS - JUMP_MS]),
+    times: offsets.flatMap((_, tick) => [startOf(tick), startOf(tick + 1) - JUMP_MS]),
     x: offsets.flatMap(({ x }) => [x, x]),
     y: offsets.flatMap(({ y }) => [y, y]),
   };

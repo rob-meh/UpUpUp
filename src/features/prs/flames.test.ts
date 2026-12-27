@@ -92,6 +92,24 @@ test('a frame holds still until the next one', () => {
   });
 });
 
+test.each([60, 120])('at %d Hz, the screen never refreshes near a jump', (hz) => {
+  const { times } = fireKeyframes(fireSize(SCREENS[0]!).fire);
+  const refresh = 1000 / hz;
+  for (let next = 2; next < times.length; next += 2) {
+    const [from, to] = [times[next - 1]!, times[next]!];
+    const before = Math.floor(from / refresh) * refresh;
+    expect(from - before).toBeGreaterThan(1);
+    // The first refresh after `before` is also the first one after the jump.
+    expect(before + refresh - to).toBeGreaterThan(1);
+  }
+  // And each frame shows for equally many refreshes.
+  const shown = PLAYED.map(() => 0);
+  for (let tick = 0; tick * refresh < FIRE_MS - 1; tick++) {
+    shown[times.findLastIndex((time) => time <= tick * refresh) >> 1]! += 1;
+  }
+  expect(new Set(shown)).toEqual(new Set([hz / 30]));
+});
+
 test('embers start out of sight, fly up and are gone by the end', () => {
   for (const ember of EMBERS) {
     const { times, x, y, opacity } = emberKeyframes(ember, SCREENS[1]!);

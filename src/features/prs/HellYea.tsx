@@ -19,14 +19,17 @@ import { Flames } from './Flames';
 
 const { showMs, ignoreTapsMs, popMs, popFrom, text, outline, drop } = sizes.hellYea;
 const LABEL = 'HELL YEA!';
-// One seamless tile, 72 points wide. iPhones use the sharper `@3x` file.
+// One seamless tile, 72 points wide on every iPhone: React Native picks the `@2x` or `@3x` file.
 const diamondPlate = require('./diamondPlate.png') as ImageSourcePropType;
 
-// React Native can't outline text on iOS, so dark copies of it stand all around it. A second ring,
-// lower down, makes the letters look raised.
-const OUTLINE = [0, drop].flatMap((down) =>
-  Array.from({ length: 12 }, (_, i) => {
-    const angle = (i / 12) * 2 * Math.PI;
+// React Native can't outline text on iOS, so dark copies of it stand around it: half a circle above,
+// and half a circle lower down, which makes the letters look raised.
+const OUTLINE = [
+  { from: Math.PI, down: 0 },
+  { from: 0, down: drop },
+].flatMap(({ from, down }) =>
+  Array.from({ length: 7 }, (_, i) => {
+    const angle = from + (i / 6) * Math.PI;
     return { left: outline * Math.cos(angle), top: outline * Math.sin(angle) + down };
   }),
 );
