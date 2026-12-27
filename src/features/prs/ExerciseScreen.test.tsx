@@ -267,8 +267,11 @@ test('New PR opens the form filled in with the exercise and its last used measur
 
 test('saving adds to the exercise, and returns to its screen, up to date', async () => {
   const { exerciseId } = save('Back Squat', 'weight', { weight: 315, reps: 1 });
+  // Saved later, so it is first in the list of exercises: the form must not just take that one.
+  const other = save('Deadlift', 'weight', { weight: 405, reps: 1 });
   const app = await open(exerciseId);
   await fireEvent.press(button('+ New PR'));
+  expect(screen.getByLabelText('Exercise')).toHaveDisplayValue('Back Squat');
   expect(screen.getByLabelText('Reps')).toHaveDisplayValue('1');
   expect(button('Save')).toBeDisabled();
 
@@ -278,7 +281,11 @@ test('saving adds to the exercise, and returns to its screen, up to date', async
   expect(app.getPathname()).toBe(`/exercise/${exerciseId}`);
   expectCards([['1 rep', '320 lb']]);
   expect(screen.getAllByTestId('history-row')).toHaveLength(2);
-  expect(loadExercises(openAppDatabase()).map((exercise) => exercise.id)).toEqual([exerciseId]);
+  const stored = loadExercises(openAppDatabase());
+  expect(stored.map((exercise) => [exercise.id, exercise.entries.length])).toEqual([
+    [exerciseId, 2],
+    [other.exerciseId, 1],
+  ]);
 });
 
 test('Cancel returns to the exercise screen, and a double tap opened only one form', async () => {
@@ -292,6 +299,22 @@ test('Cancel returns to the exercise screen, and a double tap opened only one fo
 
   expect(app.getPathname()).toBe(`/exercise/${exerciseId}`);
   expect(screen.getAllByTestId('history-row')).toHaveLength(1);
+});
+
+test('turning Weight off on the filled-in form turns off its remembered Reps', async () => {
+  const { exerciseId } = saveEntry(openAppDatabase(), {
+    name: 'Sled',
+    entry: { ...blank, time: 60, weight: 90, reps: 1 },
+    measures: ['time', 'weight', 'reps'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+  await open(exerciseId);
+  await fireEvent.press(button('+ New PR'));
+  expect(chip('Reps')).toBeSelected();
+
+  await fireEvent.press(chip('Weight'));
+
+  expect(chip('Reps')).not.toBeSelected();
 });
 
 test('an unknown exercise gives a blank form', async () => {
