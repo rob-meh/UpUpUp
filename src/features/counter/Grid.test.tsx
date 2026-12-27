@@ -20,6 +20,25 @@ const roundTotal = (round: number) => screen.getByTestId(`round-total-${round}`)
 const columnTotal = (column: number) => screen.getByTestId(`column-total-${column}`);
 const grandTotal = () => screen.getByTestId('grand-total');
 const rounds = () => screen.getByTestId('grid-rounds');
+const count = () => screen.getByTestId('tally-count');
+
+// fireEvent.press sends no touch, and fireEvent doesn't bubble. This does what
+// a finger does, which is what cancels an armed Reset: the touch travels up from
+// the target until something stops it, then the press happens.
+async function touch(target: ReturnType<typeof button>) {
+  let stopped = false;
+  const event = {
+    stopPropagation() {
+      stopped = true;
+    },
+  };
+  await act(() => {
+    for (let node: typeof target | null = target; node && !stopped; node = node.parent) {
+      node.props.onTouchStart?.(event);
+    }
+  });
+  await fireEvent.press(target);
+}
 
 async function open() {
   await renderRouter('./src/app', { initialUrl: '/counter' });
@@ -213,4 +232,111 @@ test('a Grid shown again scrolls to the selection', async () => {
   await layOut();
 
   expect(lastScroll()).toEqual(scrolledTo(atBottom(4)));
+});
+
+// Opens the Grid with two rounds of numbers and Reset tapped once.
+async function openArmed() {
+  await open();
+  await press('2', '2', 'Next', '1', '8', 'Next', '5');
+  await touch(button('Reset'));
+}
+
+function expectNumbersKept() {
+  expectCell(1, 1, '22');
+  expectCell(1, 2, '18');
+  expectCell(2, 1, '5');
+  expect(grandTotal()).toHaveTextContent('45', { exact: true });
+}
+
+test('Reset asks first, and a second tap clears the numbers back to round 1', async () => {
+  await openArmed();
+  expect(button('Tap to confirm')).toBeOnTheScreen();
+  expectNumbersKept();
+
+  await touch(button('Tap to confirm'));
+
+  expect(button('Reset')).toBeOnTheScreen();
+  expect(screen.getByText('Ex 1')).toBeOnTheScreen();
+  expect(screen.getByText('Ex 2')).toBeOnTheScreen();
+  expectCell(1, 1, 'blank');
+  expectCell(1, 2, 'blank');
+  expect(screen.queryByRole('button', { name: /^Round 2/ })).not.toBeOnTheScreen();
+  expect(cell(1, 1)).toBeSelected();
+  for (const total of [roundTotal(1), columnTotal(1), columnTotal(2), grandTotal()]) {
+    expect(total).toHaveTextContent('0', { exact: true });
+  }
+  await press('7');
+  expectCell(1, 1, '7');
+});
+
+test('a keypad key cancels Reset and still types', async () => {
+  await openArmed();
+
+  await touch(button('6'));
+
+  expect(button('Reset')).toBeOnTheScreen();
+  expectCell(2, 1, '56');
+  await touch(button('Reset'));
+  expectCell(1, 1, '22');
+});
+
+test('tapping a cell cancels Reset', async () => {
+  await openArmed();
+
+  await touch(cell(1, 1));
+
+  expect(button('Reset')).toBeOnTheScreen();
+  expect(cell(1, 1)).toBeSelected();
+  expectNumbersKept();
+});
+
+test('Grid Reset stops asking after 3 seconds', async () => {
+  await openArmed();
+
+  await act(() => jest.advanceTimersByTime(sizes.reset.confirmMs));
+
+  expect(button('Reset')).toBeOnTheScreen();
+  expectNumbersKept();
+});
+
+test('switching to Tally and back cancels Reset', async () => {
+  await openArmed();
+
+  await touch(button('Tally'));
+  expect(button('Reset')).toBeOnTheScreen();
+  await touch(button('Grid'));
+
+  expect(button('Reset')).toBeOnTheScreen();
+  expectNumbersKept();
+});
+
+test('Grid Reset leaves Tally alone, and Tally Reset leaves the Grid alone', async () => {
+  await open();
+  await press('Tally', '+1', '+1', 'Grid', '4');
+
+  await touch(button('Reset'));
+  await touch(button('Tap to confirm'));
+  await press('Tally');
+  expect(count()).toHaveTextContent('2', { exact: true });
+  await press('Undo');
+  expect(count()).toHaveTextContent('1', { exact: true });
+
+  await press('Grid', '9', 'Tally');
+  await touch(button('Reset'));
+  await touch(button('Tap to confirm'));
+  expect(count()).toHaveTextContent('0', { exact: true });
+  await press('Grid');
+  expectCell(1, 1, '9');
+});
+
+test('Reset scrolls the rounds back to the top', async () => {
+  await open();
+  await layOut();
+  await press('Next', 'Next', 'Next', 'Next', 'Next', 'Next');
+  scrollTo.mockClear();
+
+  await touch(button('Reset'));
+  await touch(button('Tap to confirm'));
+
+  expect(lastScroll()).toEqual(scrolledTo(0));
 });

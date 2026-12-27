@@ -64,8 +64,14 @@ export const sizes = {
   stepChip: { height: 48, borderRadius: 24, gap: 8, paddingHorizontal: 0 },
   tally: { countFontSize: 140, countFontWeight: '800', gap: 14, bottomPadding: 14 },
   actionRow: { gap: 12 },
-  // A smaller main button, as high as the keys beside it: Grid's Next.
-  compactButton: { height: 52, fontSize: 22, fontWeight: '800' },
+  // A smaller button, as high as the keys beside it: Grid's Next and Reset.
+  compactButton: {
+    height: 52,
+    fontSize: 22,
+    fontWeight: '800',
+    // A secondary one, one key wide, has less room for its label.
+    secondary: { fontSize: 15, paddingHorizontal: 4 },
+  },
   // The Tally/Grid switch.
   modeSwitch: {
     height: 44,

@@ -2,8 +2,17 @@ import { type Dispatch, type SetStateAction } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MainButton } from '../../ui/Button';
+import { ResetButton } from '../../ui/ResetButton';
 import { colors, sizes } from '../../ui/theme';
-import { addToCell, backspace, type Digit, type Grid, next, typeDigit } from './gridLogic';
+import {
+  addToCell,
+  backspace,
+  type Digit,
+  type Grid,
+  next,
+  resetGrid,
+  typeDigit,
+} from './gridLogic';
 
 export function GridKeypad({ setGrid }: { setGrid: Dispatch<SetStateAction<Grid>> }) {
   // Every key updates from the latest grid, not the one last drawn, so no fast tap is lost.
@@ -37,8 +46,7 @@ export function GridKeypad({ setGrid }: { setGrid: Dispatch<SetStateAction<Grid>
       {/* Two halves, so that Next is exactly two keys and the gap between them. */}
       <View style={styles.row}>
         <View style={[styles.half, styles.row]}>
-          {/* Reset's place (#35). */}
-          <View style={styles.half} />
+          <ResetButton compact onReset={() => setGrid(resetGrid)} />
           {digit(0)}
         </View>
         <View style={styles.half}>

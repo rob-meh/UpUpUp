@@ -170,6 +170,17 @@ test('the compact button is low, and its label does not scale', async () => {
   expect(screen.getByText('Save')).toHaveProp('allowFontScaling', false);
 });
 
+test('the compact secondary button is as low, and its label does not scale', async () => {
+  await render(<SecondaryButton label="Save" onPress={jest.fn()} compact />);
+
+  expect(button()).toHaveStyle({
+    height: sizes.compactButton.height,
+    paddingHorizontal: sizes.compactButton.secondary.paddingHorizontal,
+  });
+  expect(screen.getByText('Save')).toHaveProp('allowFontScaling', false);
+  expect(screen.getByText('Save')).toHaveProp('numberOfLines', 2);
+});
+
 test('tapping the secondary button calls onPress without vibrating', async () => {
   const onPress = jest.fn();
   await render(<SecondaryButton label="Save" onPress={onPress} />);
