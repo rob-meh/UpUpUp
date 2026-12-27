@@ -134,6 +134,20 @@ test('Tally and Grid each keep their own numbers when switching', async () => {
   expectCell(1, 2, '3');
 });
 
+test('a Tally tap is kept when Grid is tapped before the screen redraws', async () => {
+  await open();
+  await press('Tally');
+  const plus = button('+1');
+  const gridPart = button('Grid');
+
+  await act(() => {
+    for (const target of [plus, gridPart]) target.props.onClick({ stopPropagation() {} });
+  });
+  await press('Tally');
+
+  expect(screen.getByTestId('tally-count')).toHaveTextContent('1', { exact: true });
+});
+
 test('the Grid is as it was after visiting another tab', async () => {
   await open();
   await press('4');
@@ -184,6 +198,7 @@ test('after the user scrolls away, Next brings the selection back', async () => 
   await press('Next', 'Next', 'Next', 'Next', 'Next', 'Next');
 
   await fireEvent.scroll(rounds(), { nativeEvent: { contentOffset: { y: 0 } } });
+  scrollTo.mockClear();
   await press('Next');
 
   expect(lastScroll()).toEqual(scrolledTo(atBottom(4)));

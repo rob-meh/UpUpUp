@@ -72,6 +72,7 @@ export const sizes = {
     padding: 4,
     borderRadius: 14,
     partRadius: 11,
+    marginTop: 14, // under the title
     marginBottom: 8,
     fontSize: 16,
     fontWeight: '700',

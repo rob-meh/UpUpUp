@@ -6,14 +6,15 @@ import { Screen } from '../../ui/Screen';
 import { Grid } from './Grid';
 import { createGrid } from './gridLogic';
 import { type Mode, ModeSwitch } from './ModeSwitch';
-import { Tally } from './Tally';
+import { Tally, useTally } from './Tally';
 
 // Names this screen's hold on the screen, so releasing it releases no one else's.
 const AWAKE_TAG = 'counter';
 
 export function CounterScreen() {
   const [mode, setMode] = useState<Mode>('Tally');
-  // Held here so that it lasts while Tally shows. Tally saves itself and reads that back.
+  // Both modes' numbers are held here, so they last while the other mode shows.
+  const [tally, setTally] = useTally();
   const [grid, setGrid] = useState(createGrid);
 
   // SPEC.md section 5: awake only while this tab is open. Tabs stay mounted after switching away,
@@ -30,7 +31,11 @@ export function CounterScreen() {
   return (
     <Screen title="Counter">
       <ModeSwitch mode={mode} onChange={setMode} />
-      {mode === 'Tally' ? <Tally /> : <Grid grid={grid} setGrid={setGrid} />}
+      {mode === 'Tally' ? (
+        <Tally tally={tally} setTally={setTally} />
+      ) : (
+        <Grid grid={grid} setGrid={setGrid} />
+      )}
     </Screen>
   );
 }

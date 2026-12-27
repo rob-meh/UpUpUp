@@ -33,6 +33,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     padding: sizes.modeSwitch.padding,
+    marginTop: sizes.modeSwitch.marginTop,
     marginBottom: sizes.modeSwitch.marginBottom,
     borderRadius: sizes.modeSwitch.borderRadius,
     backgroundColor: colors.surface,
