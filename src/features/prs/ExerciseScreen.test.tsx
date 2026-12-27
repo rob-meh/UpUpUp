@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 
 import { openAppDatabase } from '../../db/database';
 import type { Measure, Ranking } from './ranking';
-import { saveEntry, type NewEntry } from './store';
+import { loadExercises, saveEntry, type NewEntry } from './store';
 
 const blank: NewEntry = {
   date: '2026-03-01',
@@ -236,4 +236,93 @@ test('loads again when you come back to it', async () => {
 
   expectCards([['Best', '25 reps']]);
   expect(screen.getAllByTestId('history-row')).toHaveLength(2);
+});
+
+const button = (name: string) => screen.getByRole('button', { name });
+const type = (label: string, text: string) =>
+  fireEvent.changeText(screen.getByLabelText(label), text);
+const chip = button;
+
+test('New PR opens the form filled in with the exercise and its last used measures', async () => {
+  const { exerciseId } = save('Row', 'time', { time: 100, distance: 500, distanceUnit: 'm' });
+  saveEntry(openAppDatabase(), {
+    name: 'Row',
+    entry: { ...blank, time: 95, distance: 500, distanceUnit: 'm' },
+    measures: ['time', 'distance'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+  const app = await open(exerciseId);
+
+  await fireEvent.press(button('+ New PR'));
+
+  expect(app.getPathname()).toBe('/new-pr');
+  expect(screen.getByLabelText('Exercise')).toHaveDisplayValue('Row');
+  expect(chip('Time')).toBeSelected();
+  expect(chip('Time')).toBeDisabled();
+  expect(chip('Distance')).toBeSelected();
+  expect(chip('Weight')).not.toBeSelected();
+  expect(chip('Reps')).not.toBeSelected();
+  expect(screen.queryByLabelText('Weight (lb)')).toBeNull();
+});
+
+test('saving adds to the exercise, and returns to its screen, up to date', async () => {
+  const { exerciseId } = save('Back Squat', 'weight', { weight: 315, reps: 1 });
+  // Saved later, so it is first in the list of exercises: the form must not just take that one.
+  const other = save('Deadlift', 'weight', { weight: 405, reps: 1 });
+  const app = await open(exerciseId);
+  await fireEvent.press(button('+ New PR'));
+  expect(screen.getByLabelText('Exercise')).toHaveDisplayValue('Back Squat');
+  expect(screen.getByLabelText('Reps')).toHaveDisplayValue('1');
+  expect(button('Save')).toBeDisabled();
+
+  await type('Weight (lb)', '320');
+  await fireEvent.press(button('Save'));
+
+  expect(app.getPathname()).toBe(`/exercise/${exerciseId}`);
+  expectCards([['1 rep', '320 lb']]);
+  expect(screen.getAllByTestId('history-row')).toHaveLength(2);
+  const stored = loadExercises(openAppDatabase());
+  expect(stored.map((exercise) => [exercise.id, exercise.entries.length])).toEqual([
+    [exerciseId, 2],
+    [other.exerciseId, 1],
+  ]);
+});
+
+test('Cancel returns to the exercise screen, and a double tap opened only one form', async () => {
+  const { exerciseId } = save('Back Squat', 'weight', { weight: 315, reps: 1 });
+  const app = await open(exerciseId);
+  const newPr = button('+ New PR');
+  await fireEvent.press(newPr);
+  await fireEvent.press(newPr);
+
+  await fireEvent.press(button('Cancel'));
+
+  expect(app.getPathname()).toBe(`/exercise/${exerciseId}`);
+  expect(screen.getAllByTestId('history-row')).toHaveLength(1);
+});
+
+test('turning Weight off on the filled-in form turns off its remembered Reps', async () => {
+  const { exerciseId } = saveEntry(openAppDatabase(), {
+    name: 'Sled',
+    entry: { ...blank, time: 60, weight: 90, reps: 1 },
+    measures: ['time', 'weight', 'reps'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+  await open(exerciseId);
+  await fireEvent.press(button('+ New PR'));
+  expect(chip('Reps')).toBeSelected();
+
+  await fireEvent.press(chip('Weight'));
+
+  expect(chip('Reps')).not.toBeSelected();
+});
+
+test('an unknown exercise gives a blank form', async () => {
+  save('Back Squat', 'weight', { weight: 315, reps: 1 });
+  await renderRouter('./src/app');
+  await act(() => router.navigate({ pathname: '/new-pr', params: { exercise: '99' } }));
+
+  expect(screen.getByLabelText('Exercise')).toHaveDisplayValue('');
+  expect(screen.getByLabelText('Weight (lb)')).toHaveDisplayValue('');
+  expect(screen.getByLabelText('Reps')).toHaveDisplayValue('1');
 });
