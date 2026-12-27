@@ -259,6 +259,7 @@ test('deleting the last entry says so, removes the exercise and returns to the l
   await fireEvent.press(history()[0]!);
   const { alert, choose } = watchAlert();
 
+  const back = jest.spyOn(router, 'back');
   await tap('Delete');
 
   expect(alert).toHaveBeenCalledWith(
@@ -270,6 +271,8 @@ test('deleting the last entry says so, removes the exercise and returns to the l
   await choose('Delete');
   await act(() => jest.runOnlyPendingTimers());
 
+  // Going back would show the emptied exercise's screen on the way to the list.
+  expect(back).not.toHaveBeenCalled();
   expect(app.getPathname()).toBe('/');
   expect(screen.getAllByTestId('exercise-row')).toHaveLength(1);
   expect(screen.getByText('Deadlift')).toBeOnTheScreen();

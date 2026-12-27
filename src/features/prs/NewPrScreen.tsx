@@ -382,7 +382,7 @@ export function NewPrScreen() {
             }}
             returnKeyType="done"
           />
-          {/* Not an orange key, and away from Save. */}
+          {/* Not an orange key: it isn't the form's main action. */}
           {editing && <SecondaryButton label="Delete" onPress={confirmDelete} />}
         </ScrollView>
         {/* The bottom padding keeps Save clear of the home indicator. */}
