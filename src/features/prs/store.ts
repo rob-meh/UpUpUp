@@ -49,13 +49,17 @@ const NEWEST_FIRST = 'ORDER BY date DESC, saved_at DESC, id DESC';
 
 /**
  * Saves a new entry, creating the exercise if its name is new. It all happens or none of it does.
- * Throws if the entry has no value for the measure the exercise is ranked by.
+ * Throws if the measure the exercise is ranked by is off or has no value, or a number isn't finite.
  */
 export function saveEntry(
   db: Database,
   { name, entry, measures, ranking }: Save,
   now = Date.now(),
 ): { exerciseId: number; entryId: number } {
+  // SQLite would store NaN as null, and Infinity would be the best forever.
+  if (Object.values(entry).some((value) => typeof value === 'number' && !Number.isFinite(value))) {
+    throw new Error('The entry has a number that is not finite');
+  }
   const saved = { exerciseId: 0, entryId: 0 };
   db.withTransactionSync(() => {
     const key = nameKey(name);
@@ -64,6 +68,9 @@ export function saveEntry(
       key,
     );
     const rankedBy = existing?.ranking_measure ?? ranking.measure;
+    if (!measures.includes(rankedBy)) {
+      throw new Error(`The ranking measure, ${rankedBy}, is not turned on`);
+    }
     if (entry[rankedBy] === null) {
       throw new Error(`The entry has no ${rankedBy}, which the exercise is ranked by`);
     }
@@ -73,9 +80,6 @@ export function saveEntry(
       db.runSync('UPDATE exercises SET last_measures = ? WHERE id = ?', lastMeasures, existing.id);
       saved.exerciseId = existing.id;
     } else {
-      if (!measures.includes(ranking.measure)) {
-        throw new Error(`The ranking measure, ${ranking.measure}, is not turned on`);
-      }
       saved.exerciseId = db.runSync(
         `INSERT INTO exercises (name, name_key, ranking_measure, time_direction, last_measures)
           VALUES (?, ?, ?, ?, ?)`,
