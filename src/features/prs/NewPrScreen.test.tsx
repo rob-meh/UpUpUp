@@ -302,7 +302,6 @@ test('a value typed in a locked field stays when the name changes', async () => 
   storeRow();
   await openForm();
   await type('Exercise', 'Row');
-  await tap('Weight');
   await tap('Distance');
   await type('Distance', '500');
   await type('Time', '134');
@@ -310,6 +309,8 @@ test('a value typed in a locked field stays when the name changes', async () => 
   await type('Exercise', 'Row Erg');
   expect(field('Time')).toHaveDisplayValue('1:34');
   expect(chip('Time')).toBeEnabled();
+  // The new name has its own chips, where Weight is still on.
+  await tap('Weight');
   await tap('Save');
 
   const added = stored().find((exercise) => exercise.name === 'Row Erg')!;
@@ -326,11 +327,11 @@ test('reps typed for a reps exercise stay when the name changes', async () => {
   await tap('Save');
   await tap('+ New PR');
 
-  // Reps is on because of Weight when it is typed, then only because of the lock.
   await type('Exercise', 'Pull-up');
   await type('Reps', '15');
-  await tap('Weight');
   await type('Exercise', 'Pull-ups');
+  // Weight comes back with the new name. Reps was on without it, so it stays.
+  await tap('Weight');
 
   expect(field('Reps')).toHaveDisplayValue('15');
 });
@@ -478,4 +479,316 @@ test('notes are saved', async () => {
   await tap('Save');
 
   expect(stored()[0]!.entries[0]!.notes).toBe('Belt on');
+});
+
+const focusName = () => fireEvent(field('Exercise'), 'focus');
+
+/** Stores a Bike ranked by calories and a Back Squat, saved in that order. */
+function storeBikeAndSquat() {
+  const none = { time: null, distance: null, distanceUnit: null, notes: null, date: '2026-03-01' };
+  saveEntry(
+    openAppDatabase(),
+    {
+      name: 'Bike',
+      entry: { ...none, weight: null, reps: null, calories: 42 },
+      measures: ['calories'],
+      ranking: { measure: 'calories', timeDirection: 'faster' },
+    },
+    1,
+  );
+  saveEntry(
+    openAppDatabase(),
+    {
+      name: 'Back Squat',
+      entry: { ...none, weight: 315, reps: 1, calories: null },
+      measures: ['weight', 'reps'],
+      ranking: { measure: 'weight', timeDirection: 'faster' },
+    },
+    2,
+  );
+}
+
+const expectChips = (...selected: string[]) => {
+  for (const name of ['Weight', 'Reps', 'Time', 'Calories', 'Distance']) {
+    expect(chip(name).props.accessibilityState.selected).toBe(selected.includes(name));
+  }
+};
+
+test('typing lists matching exercises while the name has focus', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await focusName();
+  expect(screen.queryByTestId('suggestions')).toBeNull();
+
+  await type('Exercise', 'B');
+  const list = within(screen.getByTestId('suggestions'));
+  expect(
+    list.getAllByRole('button').map((row) => within(row).getByText(/./).props.children),
+  ).toEqual(['Back Squat', 'Bike']);
+  await fireEvent(field('Exercise'), 'blur');
+
+  expect(screen.queryByTestId('suggestions')).toBeNull();
+});
+
+test('tapping a suggestion fills the stored name and its last used measures', async () => {
+  storeBikeAndSquat();
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  await openForm();
+  await focusName();
+  await type('Exercise', 'bik');
+
+  await tap('Bike');
+
+  expect(field('Exercise')).toHaveDisplayValue('Bike');
+  expect(dismiss).toHaveBeenCalled();
+  expect(screen.queryByTestId('suggestions')).toBeNull();
+  expectChips('Calories');
+  expect(chip('Calories')).toBeDisabled();
+  dismiss.mockRestore();
+});
+
+test('a known name in other case and spacing turns on its measures, until it changes', async () => {
+  storeBikeAndSquat();
+  await openForm();
+
+  await type('Exercise', ' bIKE ');
+  expectChips('Calories');
+  expect(chip('Calories')).toBeDisabled();
+
+  await type('Exercise', 'Bikes');
+  expectChips('Weight', 'Reps');
+  expect(chip('Calories')).toBeEnabled();
+});
+
+test('a typed value stays on under another name, and can still be turned off', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Weight (lb)', '100');
+
+  await type('Exercise', 'Bike');
+  expectChips('Weight', 'Reps', 'Calories');
+  expect(field('Weight (lb)')).toHaveDisplayValue('100');
+
+  await tap('Weight');
+  expectChips('Calories');
+  // The same exercise, so the chips are left as they are.
+  await tap('Time');
+  await type('Exercise', 'Bike ');
+  expectChips('Time', 'Calories');
+});
+
+test('turning Weight off on a known exercise turns off its remembered Reps', async () => {
+  storeRow();
+  saveEntry(openAppDatabase(), {
+    name: 'Sled',
+    entry: {
+      date: '2026-03-01',
+      weight: 90,
+      reps: 1,
+      time: 30,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['time', 'weight', 'reps'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+  await openForm();
+  await type('Exercise', 'Sled');
+  expectChips('Weight', 'Reps', 'Time');
+
+  await tap('Weight');
+
+  expectChips('Time');
+});
+
+test('chips chosen for a new name survive typing through a known one', async () => {
+  storeRow();
+  await openForm();
+  await tap('Calories');
+
+  await type('Exercise', 'Row');
+  expectChips('Time');
+  await type('Exercise', 'Rower');
+
+  expectChips('Weight', 'Reps', 'Calories');
+});
+
+test('a value turned off stays off when the name is retyped', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Weight (lb)', '100');
+  await type('Exercise', 'Bike');
+  await type('Calories', '50');
+  await tap('Weight');
+
+  await type('Exercise', 'Bik');
+  expectChips('Calories');
+  await type('Exercise', 'Bike');
+  await tap('Save');
+
+  const bike = stored().find((exercise) => exercise.name === 'Bike')!;
+  expect(bike.entries.find((entry) => entry.calories === 50)).toMatchObject({
+    weight: null,
+    reps: null,
+  });
+});
+
+test('Save waits for the ranked measure of a known exercise', async () => {
+  storeRow();
+  await openForm();
+  await type('Exercise', 'Row');
+  await tap('Weight');
+  await type('Weight (lb)', '100');
+
+  expect(button('Save')).toBeDisabled();
+});
+
+test('a value turned off stays off, though the exercise remembers its measure', async () => {
+  saveEntry(openAppDatabase(), {
+    name: 'Sled',
+    entry: {
+      date: '2026-03-01',
+      weight: 90,
+      reps: 1,
+      time: 30,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['time', 'weight', 'reps'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+  await openForm();
+  await type('Exercise', 'Sled');
+  await type('Weight (lb)', '100');
+  await type('Time', '45');
+  await tap('Weight');
+
+  await type('Exercise', 'Sle');
+  await type('Exercise', 'Sled');
+  await tap('Save');
+
+  const entry = stored()[0]!.entries.find((saved) => saved.time === 45);
+  expect(entry).toMatchObject({ weight: null, reps: null });
+});
+
+/** Stores a Pull-up with Reps and Time, ranked by reps. */
+function storePullUp() {
+  saveEntry(openAppDatabase(), {
+    name: 'Pull-up',
+    entry: {
+      date: '2026-03-01',
+      weight: null,
+      reps: 10,
+      time: 60,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['reps', 'time'],
+    ranking: { measure: 'reps', timeDirection: 'faster' },
+  });
+}
+
+test('ranked reps stay after Weight is added and the name changes', async () => {
+  storePullUp();
+  await openForm();
+  await type('Exercise', 'Pull-up');
+  await type('Reps', '15');
+  await type('Time', '130');
+  await tap('Weight');
+  await type('Weight (lb)', '25');
+
+  await type('Exercise', 'Pull-ups');
+  await tap('Weight');
+  await tap('Save');
+
+  const added = stored().find((exercise) => exercise.name === 'Pull-ups')!;
+  expect(added.entries[0]).toMatchObject({ reps: 15, time: 90, weight: null });
+});
+
+test('reps turned on by hand stay after Weight is added and the name changes', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await tap('Weight');
+  await tap('Reps');
+  await type('Reps', '15');
+  await tap('Weight');
+  await type('Weight (lb)', '25');
+
+  await type('Exercise', 'Bike');
+  await tap('Weight');
+
+  expectChips('Reps', 'Calories');
+  expect(field('Reps')).toHaveDisplayValue('15');
+});
+
+test('reps typed beside a blank weight stay under a name without Weight', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Reps', '15');
+
+  await type('Exercise', 'Bike');
+
+  expectChips('Reps', 'Calories');
+  expect(field('Reps')).toHaveDisplayValue('15');
+});
+
+test("Save uses a known exercise's ranking", async () => {
+  storeRow();
+  await openForm();
+  await type('Exercise', 'Row');
+  await tap('Weight');
+  await type('Time', '125');
+
+  await tap('Save');
+
+  expect(stored()[0]!.entries).toHaveLength(2);
+});
+
+test('reps turned off stay off when the name is retyped', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Reps', '15');
+  await type('Exercise', 'Bike');
+  await type('Calories', '50');
+  await tap('Reps');
+
+  await type('Exercise', 'Bik');
+  await type('Exercise', 'Bike');
+  await tap('Save');
+
+  const bike = stored().find((exercise) => exercise.name === 'Bike')!;
+  expect(bike.entries.find((entry) => entry.calories === 50)).toMatchObject({ reps: null });
+});
+
+test('ranked reps typed beside Weight stay under a new name', async () => {
+  saveEntry(openAppDatabase(), {
+    name: 'Dip',
+    entry: {
+      date: '2026-03-01',
+      weight: 25,
+      reps: 8,
+      time: null,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['weight', 'reps'],
+    ranking: { measure: 'reps', timeDirection: 'faster' },
+  });
+  await openForm();
+  await type('Exercise', 'Dip');
+  await type('Reps', '15');
+
+  await type('Exercise', 'Dips');
+  await tap('Weight');
+
+  expectChips('Reps');
+  expect(field('Reps')).toHaveDisplayValue('15');
 });
