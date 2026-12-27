@@ -5,25 +5,43 @@ import { MainButton, SecondaryButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { ResetButton } from '../../ui/ResetButton';
 import { colors, sizes } from '../../ui/theme';
-import { addStep, createTally, reset, selectStep, STEPS, undo } from './tallyLogic';
+import { CustomStepField } from './CustomStepField';
+import { addStep, createTally, parseStep, reset, selectStep, STEPS, undo } from './tallyLogic';
 
 export function Tally() {
   const [tally, setTally] = useState(createTally);
+  // The step from before the custom field opened. Null while it is closed.
+  const [stepBefore, setStepBefore] = useState<number | null>(null);
+  const editing = stepBefore !== null;
+  const isPreset = STEPS.some((step) => step === tally.step);
+
+  // Typing has already set the step, so closing the field is all there is to do.
+  const closeField = () => setStepBefore(null);
 
   return (
     <View style={styles.tally}>
       <View style={styles.countArea}>
-        <Text
-          testID="tally-count"
-          // Shrinks a long number to fit on one line.
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.2}
-          allowFontScaling={false}
-          style={styles.count}
-        >
-          {tally.count}
-        </Text>
+        {editing ? (
+          <CustomStepField
+            previousStep={stepBefore}
+            onChangeText={(text) =>
+              setTally((current) => selectStep(current, parseStep(text) ?? stepBefore))
+            }
+            onDone={closeField}
+          />
+        ) : (
+          <Text
+            testID="tally-count"
+            // Shrinks a long number to fit on one line.
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.2}
+            allowFontScaling={false}
+            style={styles.count}
+          >
+            {tally.count}
+          </Text>
+        )}
       </View>
       <View style={styles.steps}>
         {STEPS.map((step) => (
@@ -31,23 +49,49 @@ export function Tally() {
             key={step}
             label={String(step)}
             accessibilityLabel={`Add ${step} per tap`}
-            selected={tally.step === step}
-            onPress={() => setTally((current) => selectStep(current, step))}
+            selected={!editing && tally.step === step}
+            onPress={() => {
+              closeField();
+              setTally((current) => selectStep(current, step));
+            }}
             style={styles.step}
           />
         ))}
+        <Chip
+          label="Custom"
+          accessibilityLabel="Custom step per tap"
+          selected={editing || !isPreset}
+          // Tapping it again mid-entry keeps the step from before the first tap.
+          onPress={() => setStepBefore((before) => before ?? tally.step)}
+          style={styles.step}
+        />
       </View>
       <MainButton
         label={`+${tally.step}`}
         // Updates from the latest value, not the one last drawn, so no fast tap is lost.
-        onPress={() => setTally(addStep)}
+        onPress={() => {
+          closeField();
+          setTally(addStep);
+        }}
         big
       />
       <View style={styles.actions}>
         <View style={styles.action}>
-          <SecondaryButton label="Undo" onPress={() => setTally(undo)} heavy />
+          <SecondaryButton
+            label="Undo"
+            onPress={() => {
+              closeField();
+              setTally(undo);
+            }}
+            heavy
+          />
         </View>
-        <ResetButton onReset={() => setTally(reset)} />
+        <ResetButton
+          onReset={() => {
+            closeField();
+            setTally(reset);
+          }}
+        />
       </View>
     </View>
   );
@@ -69,6 +113,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: sizes.stepChip.height,
     borderRadius: sizes.stepChip.borderRadius,
+    paddingHorizontal: sizes.stepChip.paddingHorizontal,
   },
   actions: { flexDirection: 'row', gap: sizes.actionRow.gap },
   action: { flex: 1 },

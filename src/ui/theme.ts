@@ -43,7 +43,7 @@ export const sizes = {
     fontWeight: '700',
   },
   bigButton: { height: 180, fontSize: 56, fontWeight: '800' },
-  stepChip: { height: 48, borderRadius: 24, gap: 8 },
+  stepChip: { height: 48, borderRadius: 24, gap: 8, paddingHorizontal: 0 },
   tally: { countFontSize: 140, countFontWeight: '800', gap: 14, bottomPadding: 14 },
   actionRow: { gap: 12 },
   reset: { confirmMs: 3000 }, // SPEC.md section 5

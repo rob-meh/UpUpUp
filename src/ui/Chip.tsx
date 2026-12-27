@@ -36,7 +36,14 @@ export function Chip({
         style,
       ]}
     >
-      <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
+      <Text
+        // A narrow chip shrinks its label rather than wrap it.
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={[styles.label, selected && styles.selectedLabel]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
