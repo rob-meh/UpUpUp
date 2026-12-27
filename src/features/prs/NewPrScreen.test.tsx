@@ -889,3 +889,59 @@ test('picked Reps stays on without Weight, blank until typed', async () => {
   await type('Reps', '12');
   expect(button('Save')).toBeEnabled();
 });
+
+test('typed reps survive picking another ranking', async () => {
+  await openForm();
+  await type('Exercise', 'Pull-up');
+  await fireEvent.press(chip('Time'));
+  await pickRanking('Weight, heavier wins', 'Reps, more wins');
+  await fireEvent.press(chip('Weight'));
+  await type('Reps', '12');
+  await type('Time', '130');
+  await pickRanking('Reps, more wins', 'Time, faster wins');
+
+  expect(field('Reps')).toHaveDisplayValue('12');
+  await fireEvent.press(button('Save'));
+  expect(stored()[0]?.entries[0]).toMatchObject({ reps: 12, time: 90 });
+});
+
+test('a time turned off on a known name survives picking another ranking', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await fireEvent.press(chip('Time'));
+  await pickRanking('Weight, heavier wins', 'Time, longer wins');
+  await type('Time', '130');
+  await type('Exercise', 'Bike');
+  await fireEvent.press(chip('Time'));
+  await type('Exercise', 'Bike Sprint');
+  await pickRanking('Time, longer wins', 'Weight, heavier wins');
+
+  expect(field('Time')).toHaveDisplayValue('1:30');
+});
+
+test('picked Reps keeps its number after being turned off on a known name', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await pickRanking('Weight, heavier wins', 'Reps, more wins');
+  await type('Reps', '12');
+  await type('Exercise', 'Bike');
+  await fireEvent.press(chip('Reps'));
+  expect(chip('Reps')).not.toBeSelected();
+  await type('Exercise', 'Bike Sprint');
+
+  expect(chip('Reps')).toBeDisabled();
+  expect(field('Reps')).toHaveDisplayValue('12');
+});
+
+test('picked Reps and its number follow the name to a known exercise', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await pickRanking('Weight, heavier wins', 'Reps, more wins');
+  await type('Weight (lb)', '100');
+  await type('Reps', '12');
+  await type('Exercise', 'Bike');
+  await fireEvent.press(chip('Weight'));
+
+  expect(chip('Reps')).toBeSelected();
+  expect(field('Reps')).toHaveDisplayValue('12');
+});

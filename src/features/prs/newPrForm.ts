@@ -86,7 +86,7 @@ export function defaultRanking(on: readonly Measure[]): Ranking | null {
   return measure ? { measure, timeDirection: 'faster' } : null;
 }
 
-const MEASURE_NAMES: Record<Measure, string> = {
+export const MEASURE_LABELS: Record<Measure, string> = {
   weight: 'Weight',
   reps: 'Reps',
   time: 'Time',
@@ -96,9 +96,8 @@ const MEASURE_NAMES: Record<Measure, string> = {
 
 /** A ranking as the form words it, such as "Weight, heavier wins". */
 export function rankingText({ measure, timeDirection }: Ranking): string {
-  const wins =
-    measure === 'weight' ? 'heavier' : measure === 'time' ? timeDirection : ('more' as const);
-  return `${MEASURE_NAMES[measure]}, ${wins} wins`;
+  const wins = measure === 'weight' ? 'heavier' : measure === 'time' ? timeDirection : 'more';
+  return `${MEASURE_LABELS[measure]}, ${wins} wins`;
 }
 
 /** What a new exercise can be ranked by: the measures that are on, in the order of the chips. */

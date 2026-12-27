@@ -23,6 +23,7 @@ import {
   defaultRanking,
   entryDate,
   keepTyped,
+  MEASURE_LABELS,
   MEASURES,
   measuresOn,
   rankingOptions,
@@ -39,13 +40,6 @@ import { loadExercises, saveEntry } from './store';
 import { useToday } from './useToday';
 import { formatTimeDigits, type DistanceUnit } from './values';
 
-const LABELS: Record<Measure, string> = {
-  weight: 'Weight',
-  reps: 'Reps',
-  time: 'Time',
-  calories: 'Calories',
-  distance: 'Distance',
-};
 const UNITS: readonly DistanceUnit[] = ['m', 'km', 'mi'];
 // What VoiceOver reads for a unit chip.
 const UNIT_NAMES: Record<DistanceUnit, string> = { m: 'meters', km: 'kilometers', mi: 'miles' };
@@ -120,14 +114,22 @@ export function NewPrScreen() {
     );
     // Not the Reps that Weight adds: the user's taps, and a locked measure.
     const own = fixed ? [...active, fixed.measure] : active;
-    // Weight would bring turned-off reps back, number and all.
-    if (!on.includes('reps')) setReps(null);
+    // Weight would bring turned-off reps back, number and all. Reps that rank the next name
+    // keep theirs (SPEC.md 4.3).
+    const ranked = match?.ranking ?? picked;
+    if (!on.includes('reps') && ranked?.measure !== 'reps') setReps(null);
     (match ? setKnownChosen : setChosen)(keepTyped(base, own, on, fields));
   }
 
   function pick(suggestion: string) {
     changeName(suggestion);
     Keyboard.dismiss();
+  }
+
+  function pickRanking(next: Ranking) {
+    // The old pick's measure may be on only because it was locked. A typed value keeps it on.
+    if (picked) setChosen(keepTyped(chosen, [picked.measure], on, fields));
+    setPicked(next);
   }
 
   function toggle(measure: Measure) {
@@ -202,7 +204,7 @@ export function NewPrScreen() {
               {MEASURES.map((measure) => (
                 <Chip
                   key={measure}
-                  label={LABELS[measure]}
+                  label={MEASURE_LABELS[measure]}
                   selected={on.includes(measure)}
                   disabled={
                     measure === fixed?.measure || (measure === 'reps' && on.includes('weight'))
@@ -212,7 +214,7 @@ export function NewPrScreen() {
               ))}
             </View>
             {newRanking && (
-              <RankedBy ranking={newRanking} options={rankingOptions(on)} onPick={setPicked} />
+              <RankedBy ranking={newRanking} options={rankingOptions(on)} onPick={pickRanking} />
             )}
           </View>
           <View style={styles.row}>
