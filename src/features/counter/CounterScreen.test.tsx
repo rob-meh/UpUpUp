@@ -3,6 +3,13 @@ import Storage from 'expo-sqlite/kv-store';
 
 import { sizes } from '../../ui/theme';
 
+// Who is holding the screen awake. Plain functions, so `restoreAllMocks` leaves them working.
+const mockAwake = new Set<string>();
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: async (tag: string) => void mockAwake.add(tag),
+  deactivateKeepAwake: async (tag: string) => void mockAwake.delete(tag),
+}));
+
 const open = () => renderRouter('./src/app', { initialUrl: '/counter' });
 const button = (name: string) => screen.getByRole('button', { name });
 const chip = (step: string) => button(`Add ${step} per tap`);
@@ -10,7 +17,10 @@ const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${
 const count = () => screen.getByTestId('tally-count');
 
 // The saved tally lasts for the whole file, so each test starts without one.
-beforeEach(() => Storage.clearSync());
+beforeEach(() => {
+  Storage.clearSync();
+  mockAwake.clear();
+});
 afterEach(() => jest.restoreAllMocks());
 
 // Closes the app and opens it again. Only what was saved is left.
@@ -375,4 +385,30 @@ test('a failed read does not overwrite the saved tally', async () => {
   await reopen();
 
   expect(count()).toHaveTextContent('1', { exact: true });
+});
+
+const awake = () => mockAwake.size > 0;
+
+test('the screen stays awake on Counter', async () => {
+  await open();
+  expect(awake()).toBe(true);
+
+  await fireEvent.press(tab('Counter'));
+
+  expect(awake()).toBe(true);
+});
+
+test('the screen can sleep on the other tabs', async () => {
+  await renderRouter('./src/app');
+  expect(awake()).toBe(false);
+
+  for (const [name, expected] of [
+    ['Counter', true],
+    ['Plates', false],
+    ['PRs', false],
+    ['Counter', true],
+  ] as const) {
+    await fireEvent.press(tab(name));
+    expect(awake()).toBe(expected);
+  }
 });
