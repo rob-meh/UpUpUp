@@ -115,6 +115,25 @@ export function removeColumn(grid: Grid, column: number): Grid {
   };
 }
 
+/**
+ * Drops the round and its numbers, and later rounds move up. The last round can't be removed.
+ * The same cell stays selected; if it was in the removed round, the selection moves to the round
+ * that takes its place, or the one before when the last round is removed.
+ */
+export function removeRound(grid: Grid, round: number): Grid {
+  if (grid.rounds.length === 1 || grid.rounds[round] === undefined) return grid;
+
+  const { selected } = grid;
+  const rounds = grid.rounds.filter((_, r) => r !== round);
+  const shifted = selected.round > round ? selected.round - 1 : selected.round;
+  return {
+    ...grid,
+    rounds,
+    selected: { round: Math.min(shifted, rounds.length - 1), column: selected.column },
+    replaceOnDigit: selected.round === round || grid.replaceOnDigit,
+  };
+}
+
 export function renameColumn(grid: Grid, column: number, name: string): Grid {
   return { ...grid, columns: grid.columns.map((old, c) => (c === column ? name : old)) };
 }
