@@ -764,3 +764,34 @@ test.each([
 
   expect(scrollTo.mock.calls).toEqual(scrolls);
 });
+
+test('after a removal, Next scrolls to the selection again', async () => {
+  const { choose } = watchAlert();
+  await open();
+  await addColumns(5);
+  await grown(7);
+  await hold(7);
+  await choose('Remove');
+  await grown(6);
+  scrollTo.mockClear();
+
+  await press('Next', 'Next', 'Next', 'Next');
+
+  expect(sideScrolls()).toEqual([scrolledAcross(60)]);
+});
+
+test('removing the selected column leaves the rounds where they were scrolled', async () => {
+  const { choose } = watchAlert();
+  await open();
+  await layOut();
+  await addColumns(1);
+  // Twelve cells on: round 5, first column.
+  for (let i = 0; i < 12; i += 1) await tap('Next');
+  await fireEvent.scroll(rounds(), { nativeEvent: { contentOffset: { y: 0 } } });
+  scrollTo.mockClear();
+
+  await hold(1);
+  await choose('Remove');
+
+  expect(scrollTo).not.toHaveBeenCalled();
+});
