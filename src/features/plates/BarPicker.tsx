@@ -29,8 +29,7 @@ export function BarPicker({ bar, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  // At the right, as in the mockup: the target box (#10) goes to the left.
-  row: { flexDirection: 'row', justifyContent: 'flex-end', gap: sizes.plates.gap },
+  row: { flexDirection: 'row', gap: sizes.plates.gap },
   button: {
     // minHeight and minWidth, so large accessibility text makes the button grow, not clip.
     minHeight: sizes.plates.bar.height,

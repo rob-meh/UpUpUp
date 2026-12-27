@@ -20,6 +20,19 @@ const tapFast = (name: string, times: number) => {
 
 const open = () => renderRouter('./src/app', { initialUrl: '/plates' });
 const chooseBar = (bar: 45 | 35) => fireEvent.press(button(`${bar} bar`));
+const box = () => screen.getByLabelText('Target weight in pounds');
+const message = () => screen.getByTestId('message');
+
+// One change for each keystroke, as the keyboard would send them.
+async function type(...texts: string[]) {
+  for (const text of texts) await fireEvent.changeText(box(), text);
+}
+
+function expectCounts(counts: Partial<Record<Plate, number>>) {
+  for (const plate of PLATES) {
+    expect(card(plate).getByText(`${counts[plate] ?? 0} per side`)).toBeOnTheScreen();
+  }
+}
 
 function expectSelected(bar: 45 | 35) {
   const other = bar === 45 ? 35 : 45;
@@ -170,4 +183,155 @@ test('the bar still changes when it cannot be saved', async () => {
 
   expectSelected(35);
   expect(total()).toHaveTextContent('35 lb');
+});
+
+test('typing a target loads the plates, replacing what was there', async () => {
+  await open();
+  await add(10);
+
+  await type('2', '22', '225');
+
+  expect(total()).toHaveTextContent('225 lb');
+  expectCounts({ 45: 2 });
+  expect(message()).toHaveTextContent('');
+
+  await type('1', '18', '185');
+
+  expect(total()).toHaveTextContent('185 lb');
+  expectCounts({ 45: 1, 25: 1 });
+});
+
+test('says when the closest weight below is loaded', async () => {
+  await open();
+
+  await type('227');
+
+  expect(total()).toHaveTextContent('225 lb');
+  expect(message()).toHaveTextContent('Closest below: 225 lb');
+});
+
+test('says when the target is below the bar, naming the bar', async () => {
+  await open();
+  await add(45);
+
+  await type('4', '40');
+
+  expect(total()).toHaveTextContent('45 lb');
+  expect(message()).toHaveTextContent('Below the 45 lb bar');
+
+  await chooseBar(35);
+
+  expect(total()).toHaveTextContent('40 lb');
+  expectCounts({ 2.5: 1 });
+  expect(message()).toHaveTextContent('');
+});
+
+test('says when the target is more than the bar can hold', async () => {
+  await open();
+
+  await type('100', '1001');
+
+  expect(total()).toHaveTextContent('45 lb');
+  expectCounts({});
+  expect(message()).toHaveTextContent('More than the bar can hold');
+});
+
+test('backspacing the target to empty keeps the plates', async () => {
+  await open();
+  await type('2', '22', '225');
+
+  for (const text of ['22', '2', '']) {
+    await type(text);
+
+    expect(box()).toHaveDisplayValue(text);
+    expect(total()).toHaveTextContent('225 lb');
+    expectCounts({ 45: 2 });
+    expect(message()).toHaveTextContent('');
+  }
+});
+
+test('a second decimal place is not accepted', async () => {
+  await open();
+
+  await type('227.5', '227.55');
+
+  expect(box()).toHaveDisplayValue('227.5');
+  expect(total()).toHaveTextContent('225 lb');
+});
+
+test('switching bars recalculates when there is a target', async () => {
+  await open();
+  await type('227');
+
+  await chooseBar(35);
+
+  expect(total()).toHaveTextContent('225 lb');
+  expectCounts({ 45: 2, 5: 1 });
+  expect(message()).toHaveTextContent('Closest below: 225 lb');
+  expect(box()).toHaveDisplayValue('227');
+});
+
+test('+ and − adjust the load and empty the target box', async () => {
+  await open();
+  await type('227');
+
+  await add(10);
+
+  expect(box()).toHaveDisplayValue('');
+  expect(message()).toHaveTextContent('');
+  expect(total()).toHaveTextContent('245 lb');
+
+  await type('227');
+  await remove(45);
+
+  expect(box()).toHaveDisplayValue('');
+  expect(total()).toHaveTextContent('135 lb');
+
+  await chooseBar(35);
+
+  expect(total()).toHaveTextContent('125 lb');
+  expectCounts({ 45: 1 });
+});
+
+test('Clear also empties the target', async () => {
+  await open();
+  await type('227');
+
+  await fireEvent.press(button('Clear'));
+
+  expect(box()).toHaveDisplayValue('');
+  expect(message()).toHaveTextContent('');
+  expect(total()).toHaveTextContent('45 lb');
+  expectCounts({});
+});
+
+// Only the settings can be checked: there is no real keyboard in tests.
+test('the keyboard closes on a drag or a tap on empty space', async () => {
+  await open();
+
+  const scroll = screen.getByTestId('plates-scroll');
+  expect(scroll).toHaveProp('keyboardShouldPersistTaps', 'handled');
+  expect(scroll).toHaveProp('keyboardDismissMode', 'on-drag');
+  expect(box()).toHaveProp('keyboardType', 'decimal-pad');
+});
+
+test('a typed target uses the chosen bar', async () => {
+  await open();
+  await chooseBar(35);
+
+  await type('1', '13', '135');
+
+  expect(total()).toHaveTextContent('135 lb');
+  expectCounts({ 45: 1, 5: 1 });
+  expect(message()).toHaveTextContent('');
+});
+
+test('erasing a heavy target keeps its plates', async () => {
+  await open();
+  await type('4', '49', '495');
+
+  await type('49', '4', '');
+
+  expect(total()).toHaveTextContent('495 lb');
+  expectCounts({ 45: 5 });
 });
