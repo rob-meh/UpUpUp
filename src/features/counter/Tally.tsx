@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MainButton, SecondaryButton } from '../../ui/Button';
@@ -6,10 +6,13 @@ import { Chip } from '../../ui/Chip';
 import { ResetButton } from '../../ui/ResetButton';
 import { colors, sizes } from '../../ui/theme';
 import { CustomStepField } from './CustomStepField';
-import { addStep, createTally, parseStep, reset, selectStep, STEPS, undo } from './tallyLogic';
+import { addStep, parseStep, reset, selectStep, STEPS, undo } from './tallyLogic';
+import { loadTally, saveTally } from './tallyStorage';
 
 export function Tally() {
-  const [tally, setTally] = useState(createTally);
+  // What was saved when the screen opened.
+  const [loaded] = useState(loadTally);
+  const [tally, setTally] = useState(loaded);
   // The step from before the custom field opened. Null while it is closed.
   const [stepBefore, setStepBefore] = useState<number | null>(null);
   const editing = stepBefore !== null;
@@ -17,6 +20,13 @@ export function Tally() {
 
   // Typing has already set the step, so closing the field is all there is to do.
   const closeField = () => setStepBefore(null);
+
+  // A tap is saved before the new count shows, so closing the app right away can't lose it. It is
+  // one small write. Opening the screen writes nothing: if the saved tally couldn't be read, it is
+  // left alone until the next tap, which saves over it.
+  useEffect(() => {
+    if (tally !== loaded) saveTally(tally);
+  }, [tally, loaded]);
 
   return (
     <View style={styles.tally}>

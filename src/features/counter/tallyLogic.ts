@@ -42,3 +42,29 @@ export function reset(tally: TallyState): TallyState {
 export function selectStep(tally: TallyState, step: number): TallyState {
   return { ...tally, step };
 }
+
+/** The text that is saved. The count is left out: it is always the sum of the history. */
+export function serializeTally({ step, history }: TallyState): string {
+  return JSON.stringify({ step, history });
+}
+
+const isStep = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_STEP;
+
+/** A saved tally read back, or a new one if the text is missing or unreadable in any part. */
+export function parseTally(text: string | null): TallyState {
+  if (text === null) return createTally();
+
+  let saved: unknown;
+  try {
+    saved = JSON.parse(text);
+  } catch {
+    return createTally();
+  }
+  if (typeof saved !== 'object' || saved === null) return createTally();
+
+  const { step, history } = saved as { step?: unknown; history?: unknown };
+  if (!isStep(step) || !Array.isArray(history) || !history.every(isStep)) return createTally();
+
+  return { count: history.reduce((sum, added) => sum + added, 0), step, history };
+}

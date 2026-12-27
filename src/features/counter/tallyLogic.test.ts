@@ -1,4 +1,14 @@
-import { addStep, createTally, parseStep, reset, selectStep, STEPS, undo } from './tallyLogic';
+import {
+  addStep,
+  createTally,
+  parseStep,
+  parseTally,
+  reset,
+  selectStep,
+  serializeTally,
+  STEPS,
+  undo,
+} from './tallyLogic';
 
 test('starts at zero with a step of 1', () => {
   expect(createTally()).toEqual({ count: 0, step: 1, history: [] });
@@ -77,4 +87,37 @@ test.each([
 
 test.each(['', '0', '000', '1.5', '-3', '1000'])('%j is not a custom step', (text) => {
   expect(parseStep(text)).toBeNull();
+});
+
+test('a saved tally reads back with its count, step and undo history', () => {
+  let tally = addStep(createTally());
+  tally = addStep(selectStep(tally, 40));
+
+  const restored = parseTally(serializeTally(tally));
+
+  expect(restored).toEqual({ count: 41, step: 40, history: [1, 40] });
+  expect(undo(undo(restored))).toEqual({ count: 0, step: 40, history: [] });
+});
+
+test.each([
+  null,
+  '',
+  'abc',
+  'null',
+  '5',
+  '"text"',
+  '[]',
+  '{}',
+  '{"step":5}',
+  '{"history":[1]}',
+  '{"step":0,"history":[]}',
+  '{"step":1000,"history":[]}',
+  '{"step":1.5,"history":[]}',
+  '{"step":"5","history":[]}',
+  '{"step":5,"history":5}',
+  '{"step":5,"history":["1"]}',
+  '{"step":5,"history":[1,-1]}',
+  '{"step":5,"history":[null]}',
+])('unreadable saved data %j gives a new tally', (text) => {
+  expect(parseTally(text)).toEqual(createTally());
 });
