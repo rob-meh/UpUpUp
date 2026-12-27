@@ -35,8 +35,27 @@ import {
   roundTotal,
   selectCell,
 } from './gridLogic';
+import { loadGrid, saveGrid } from './gridStorage';
 import { columnsViewport, columnsWidth, columnWidth } from './gridLayout';
 import { useRevealScroll } from './useRevealScroll';
+
+/**
+ * The saved grid. The screen holds it, not `Grid`, so that a key pressed just before switching to
+ * Tally is still counted and saved after `Grid` is gone.
+ */
+export function useGrid() {
+  // What was saved when the screen opened.
+  const [loaded] = useState(loadGrid);
+  const [grid, setGrid] = useState(loaded);
+
+  // As for Tally: every change is saved at once, and opening the screen writes nothing, so a saved
+  // grid that couldn't be read is left alone until the next change.
+  useEffect(() => {
+    if (grid !== loaded) saveGrid(grid);
+  }, [grid, loaded]);
+
+  return [grid, setGrid] as const;
+}
 
 type Props = { grid: GridState; setGrid: Dispatch<SetStateAction<GridState>> };
 

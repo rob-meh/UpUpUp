@@ -795,3 +795,128 @@ test('removing the selected column leaves the rounds where they were scrolled', 
 
   expect(scrollTo).not.toHaveBeenCalled();
 });
+
+// Closes the app and opens it again. Only what was saved is left.
+async function reopen() {
+  await screen.unmount();
+  await renderRouter('./src/app', { initialUrl: '/counter' });
+}
+
+test('names, numbers, the selection and the mode are back after closing the app', async () => {
+  await open();
+  await name(1, 'WB');
+  await press('5', 'Next', '7', 'Next', '1');
+
+  await reopen();
+
+  expect(button('Grid')).toBeSelected();
+  expect(button('Round 1, WB, 5')).toBeOnTheScreen();
+  expectCell(1, 2, '7');
+  expect(button('Round 2, WB, 1')).toBeSelected();
+  // Still appending, as before closing.
+  await press('2');
+  expect(button('Round 2, WB, 12')).toBeOnTheScreen();
+});
+
+test('it reopens in Tally when that was used last', async () => {
+  await open();
+  await press('4', 'Tally');
+
+  await reopen();
+
+  expect(button('Tally')).toBeSelected();
+  await press('Grid');
+  expectCell(1, 1, '4');
+});
+
+test('a name still being typed is kept, trimmed', async () => {
+  await open();
+  await editName(1);
+  await typeName(1, ' HPC ');
+
+  await reopen();
+
+  noNameField();
+  expect(nameButton(1)).toHaveAccessibleName('Column 1 name, HPC');
+});
+
+test('Reset, added columns and removed columns are kept', async () => {
+  const { choose } = watchAlert();
+  await open();
+  await addColumns(2);
+  await name(2, 'WB');
+  await press('5');
+  await hold(1);
+  await choose('Remove');
+  await touch(button('Reset'));
+  await touch(button('Tap to confirm'));
+
+  await reopen();
+
+  expect(nameButton(1)).toHaveAccessibleName('Column 1 name, WB');
+  expect(nameButton(3)).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Column 4 name/ })).not.toBeOnTheScreen();
+  expect(grandTotal()).toHaveTextContent('0', { exact: true });
+});
+
+test('a key pressed as Tally is tapped is saved', async () => {
+  await open();
+  const keys = [button('3'), button('Tally')];
+  await act(() => {
+    for (const key of keys) key.props.onClick({ stopPropagation() {} });
+  });
+
+  await reopen();
+  await press('Grid');
+
+  expectCell(1, 1, '3');
+});
+
+test('a far selection is scrolled to after closing the app', async () => {
+  await open();
+  await addColumns(4);
+  // Round 5, column 6.
+  await press(...Array<string>(29).fill('Next'));
+  scrollTo.mockClear();
+
+  await reopen();
+  await layOut();
+  await fireEvent(rounds(), 'contentSizeChange', 354, rowTop(6));
+  await grown(6);
+
+  expect(cell(5, 6)).toBeSelected();
+  expect(scrollTo.mock.calls).toContainEqual(scrolledTo(atBottom(5)));
+  expect(lastSideScroll()).toEqual(scrolledAcross(120));
+});
+
+test('unreadable saved data gives a new grid, and is left until a change', async () => {
+  Storage.setItemSync('counter.grid', '{oops');
+
+  await open();
+
+  expectCell(1, 1, 'blank');
+  expect(cell(1, 1)).toBeSelected();
+  expect(Storage.getItemSync('counter.grid')).toBe('{oops');
+});
+
+test('a failed read does not overwrite the saved grid', async () => {
+  await open();
+  await press('8');
+  const before = Storage.getItemSync('counter.grid');
+  const read = Storage.getItemSync.bind(Storage);
+  // Both tries of the next load, and only the grid's.
+  const spy = jest.spyOn(Storage, 'getItemSync').mockImplementation((key) => {
+    if (key === 'counter.grid') throw new Error('storage is busy');
+    return read(key);
+  });
+  const write = jest.spyOn(Storage, 'setItemSync');
+
+  await reopen();
+
+  expectCell(1, 1, 'blank');
+  expect(write).not.toHaveBeenCalled();
+  spy.mockRestore();
+  expect(Storage.getItemSync('counter.grid')).toBe(before);
+  await reopen();
+  expectCell(1, 1, '8');
+});
