@@ -55,6 +55,8 @@ export const sizes = {
     name: { fontSize: 19, fontWeight: '800' },
     count: { fontSize: 12 },
     clearHeight: 48,
+    targetMinWidth: 120,
+    message: { fontSize: 14, minHeight: 18 },
     bar: {
       height: 48,
       width: 72,

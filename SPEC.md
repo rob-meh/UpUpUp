@@ -153,6 +153,7 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 
 Using both together:
 - Typing a target loads the plates as you type, replacing what was there
+- While you delete from the target, a number below the bar (such as `22` on the way to empty) keeps the current plates and shows no message
 - `+` and `−` adjust that load and empty the target box
 - Switching bars recalculates if there is a target. Otherwise the plates stay and the total changes
 
