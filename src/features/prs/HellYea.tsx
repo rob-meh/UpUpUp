@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
 
@@ -30,6 +30,8 @@ export function HellYea({ reduceMotion, onDone }: Props) {
 
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    // VoiceOver isn't told that the screen changed, so it is given the words to read.
+    AccessibilityInfo.announceForAccessibility(LABEL);
     const timer = setTimeout(finish, showMs);
     return () => clearTimeout(timer);
   }, [finish]);

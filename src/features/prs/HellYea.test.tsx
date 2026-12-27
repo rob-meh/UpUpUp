@@ -1,7 +1,7 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 
 import { openAppDatabase } from '../../db/database';
 import { sizes } from '../../ui/theme';
@@ -13,6 +13,9 @@ const type = (label: string, text: string) =>
 const overlay = () => screen.queryByTestId('hell-yea');
 const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
 const vibrate = jest.spyOn(Haptics, 'notificationAsync');
+// Already a mock in React Native's Jest setup, so it is set back rather than restored.
+const reduceMotionSetting = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled');
+const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
 const scaleOfText = () =>
   StyleSheet.flatten(screen.getByTestId('hell-yea-text').props.style).transform;
 
@@ -38,6 +41,8 @@ beforeEach(() => {
   openAppDatabase().execSync('DELETE FROM entries; DELETE FROM exercises');
   jest.useFakeTimers();
   vibrate.mockClear();
+  announce.mockClear();
+  reduceMotionSetting.mockResolvedValue(false);
 });
 
 /** Opens the New PR form from the list, or from an exercise's screen. */
@@ -80,6 +85,7 @@ test.each(['the list', 'the exercise'])(
     expect(screen.getByRole('button', { name: 'HELL YEA!' })).toBeOnTheScreen();
     expect(vibrate).toHaveBeenCalledTimes(1);
     expect(vibrate).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+    expect(announce).toHaveBeenCalledWith('HELL YEA!');
     await wait(1900);
     expect(overlay()).toBeOnTheScreen();
     expect(app.getPathname()).toBe('/new-pr');
@@ -182,13 +188,66 @@ test.each([
   await expectExercise(app, bench.id, 'Bench Press', exists ? 2 : 1);
 });
 
-test.each([false, true])('with Reduce Motion %s, the text pops in or not', async (on) => {
-  const setting = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(on);
+test('a changed name opens the other exercise with "Ranked by" closed', async () => {
+  const squat = store('Back Squat', 315);
+  store('Bench Press', 185);
+  await openForm(squat);
+  await fireEvent.press(button('Cancel'));
+  await fireEvent.press(button('Ranked by: Weight, heavier wins'));
+  expect(screen.getByTestId('rankings')).toBeOnTheScreen();
+  await fireEvent.press(button('+ New PR'));
+
+  await save('Bench Press', '100');
+
+  expect(screen.getByRole('header', { name: 'Bench Press' })).toBeOnTheScreen();
+  expect(screen.queryByTestId('rankings')).toBeNull();
+});
+
+test('leaving the form while it shows stops the timer', async () => {
+  store('Back Squat', 315);
+  const app = await openForm();
+  await save('Back Squat', '320');
+
+  await act(() => router.dismissTo('/'));
+  await wait(2000);
+
+  expect(app.getPathname()).toBe('/');
+});
+
+test('the text pops in to full size', async () => {
+  // The native driver runs the animation outside JavaScript, so the drawn size never changes in a
+  // test. What can be checked is that the animation to full size is started.
+  const { timing } = Animated;
+  const started = jest.fn();
+  const spy = jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
+    const animation = timing(value, config);
+    // Other things animate too. Ours is the one that begins at the small size.
+    const from = (value as unknown as { __getValue: () => number }).__getValue();
+    if (from !== sizes.hellYea.popFrom) return animation;
+    return {
+      ...animation,
+      start: (callback) => {
+        started(config.toValue);
+        animation.start(callback);
+      },
+    };
+  });
   store('Back Squat', 315);
   await openForm();
 
   await save('Back Squat', '320');
 
-  expect(scaleOfText()).toEqual([{ scale: on ? 1 : sizes.hellYea.popFrom }]);
-  setting.mockRestore();
+  expect(scaleOfText()).toEqual([{ scale: sizes.hellYea.popFrom }]);
+  expect(started).toHaveBeenCalledWith(1);
+  spy.mockRestore();
+});
+
+test('with Reduce Motion on, the text just appears', async () => {
+  reduceMotionSetting.mockResolvedValue(true);
+  store('Back Squat', 315);
+  await openForm();
+
+  await save('Back Squat', '320');
+
+  expect(scaleOfText()).toEqual([{ scale: 1 }]);
 });
