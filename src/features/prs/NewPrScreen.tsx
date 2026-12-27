@@ -1,10 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -15,13 +16,14 @@ import { LinkButton, MainButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
-import { colors } from '../../ui/theme';
+import { colors, sizes } from '../../ui/theme';
 import { DateField } from './DateField';
 import { parseLocalDate } from './dates';
 import { nameKey, suggestNames } from './names';
 import {
   defaultRanking,
   entryDate,
+  fieldsFromEntry,
   keepTyped,
   MEASURE_LABELS,
   MEASURES,
@@ -36,7 +38,7 @@ import {
 import { RankedBy } from './RankedBy';
 import type { Measure, Ranking } from './ranking';
 import { Suggestions } from './Suggestions';
-import { loadExercises, saveEntry } from './store';
+import { loadExercises, saveEntry, updateEntry } from './store';
 import { useToday } from './useToday';
 import { formatTimeDigits, type DistanceUnit } from './values';
 
@@ -49,28 +51,37 @@ export function NewPrScreen() {
   // Read once: nothing else saves while the form is open.
   const [exercises] = useState(() => loadExercises(openAppDatabase()));
   // Set when the form is opened from an exercise's screen: the form starts filled in with it.
-  const params = useLocalSearchParams<{ exercise?: string }>();
+  // With an entry too, the form edits it.
+  const params = useLocalSearchParams<{ exercise?: string; entry?: string }>();
   const [start] = useState(() =>
     exercises.find((exercise) => String(exercise.id) === params.exercise),
+  );
+  const [editing] = useState(() =>
+    start?.entries.find((entry) => String(entry.id) === params.entry),
+  );
+  // Asked to edit an entry that isn't there: that must not turn into a New PR.
+  const missing = params.entry !== undefined && !editing;
+  const [initial] = useState(() =>
+    start && editing ? fieldsFromEntry(start.name, editing) : null,
   );
   const [name, setName] = useState(() => start?.name ?? '');
   const [nameFocused, setNameFocused] = useState(false);
   // The chips tapped on for a new name, and for the known exercise that is named.
   const [chosen, setChosen] = useState<Measure[]>(['weight']);
   const [knownChosen, setKnownChosen] = useState<Measure[]>(() =>
-    start ? rememberedMeasures(start.lastMeasures) : [],
+    initial ? [...initial.chosen] : start ? rememberedMeasures(start.lastMeasures) : [],
   );
   // The ranking picked for a new name, or null to follow the default. It is kept while the name
   // is a known exercise's.
   const [picked, setPicked] = useState<Ranking | null>(null);
-  const [weight, setWeight] = useState('');
-  const [reps, setReps] = useState<string | null>(null);
-  const [time, setTime] = useState('');
-  const [calories, setCalories] = useState('');
-  const [distance, setDistance] = useState('');
-  const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>('m');
-  const [date, setDate] = useState<string | null>(null);
-  const [notes, setNotes] = useState('');
+  const [weight, setWeight] = useState(initial?.weight ?? '');
+  const [reps, setReps] = useState<string | null>(initial?.reps ?? null);
+  const [time, setTime] = useState(initial?.time ?? '');
+  const [calories, setCalories] = useState(initial?.calories ?? '');
+  const [distance, setDistance] = useState(initial?.distance ?? '');
+  const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(initial?.distanceUnit ?? 'm');
+  const [date, setDate] = useState<string | null>(initial?.date ?? null);
+  const [notes, setNotes] = useState(initial?.notes ?? '');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const notesFocused = useRef(false);
   const repsInput = useRef<ComponentRef<typeof TextInput>>(null);
@@ -104,6 +115,15 @@ export function NewPrScreen() {
   const today = useToday();
   // The day on screen, not the clock's, so what is saved is always what was shown.
   const now = parseLocalDate(today);
+  // An entry can be dated after today if the phone has since moved west. Editing keeps its day.
+  const latest = editing && editing.date > today ? editing.date : today;
+  const toStore = toSave(fields, fixed, now, latest);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (missing) router.dismissTo('/');
+    }, [missing]),
+  );
 
   // The calendar and Notes are the last things in the form, so the end shows either.
   function scrollToEnd() {
@@ -154,9 +174,9 @@ export function NewPrScreen() {
   }
 
   function save() {
-    const toStore = toSave(fields, fixed, now);
     if (!toStore || closed.current) return;
-    saveEntry(openAppDatabase(), toStore);
+    if (start && editing) updateEntry(openAppDatabase(), start.id, editing.id, toStore.entry);
+    else saveEntry(openAppDatabase(), toStore);
     closed.current = true;
     router.back();
   }
@@ -167,10 +187,15 @@ export function NewPrScreen() {
     router.back();
   }
 
+  if (missing) return null;
+
   return (
     // Shrinks the screen by the keyboard's height, so Save stays above it.
     <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
-      <Screen title="New PR" above={<LinkButton label="Cancel" onPress={cancel} />}>
+      <Screen
+        title={editing ? 'Edit PR' : 'New PR'}
+        above={<LinkButton label="Cancel" onPress={cancel} />}
+      >
         <ScrollView
           testID="form"
           ref={scroll}
@@ -185,27 +210,35 @@ export function NewPrScreen() {
           // Otherwise a tap on a chip only closes the keyboard.
           keyboardShouldPersistTaps="handled"
         >
-          <View>
-            <TextField
-              label="Exercise"
-              value={name}
-              onChangeText={changeName}
-              onFocus={() => setNameFocused(true)}
-              onBlur={() => setNameFocused(false)}
-              autoCapitalize="words"
-              autoCorrect={false}
-              returnKeyType="done"
-            />
-            {nameFocused && (
-              <Suggestions
-                names={suggestNames(
-                  exercises.map((exercise) => exercise.name),
-                  name,
-                )}
-                onPick={pick}
+          {editing ? (
+            // Not an input: the exercise of an entry can't be changed.
+            <View accessible>
+              <Text style={styles.label}>Exercise</Text>
+              <Text style={styles.name}>{name}</Text>
+            </View>
+          ) : (
+            <View>
+              <TextField
+                label="Exercise"
+                value={name}
+                onChangeText={changeName}
+                onFocus={() => setNameFocused(true)}
+                onBlur={() => setNameFocused(false)}
+                autoCapitalize="words"
+                autoCorrect={false}
+                returnKeyType="done"
               />
-            )}
-          </View>
+              {nameFocused && (
+                <Suggestions
+                  names={suggestNames(
+                    exercises.map((exercise) => exercise.name),
+                    name,
+                  )}
+                  onPick={pick}
+                />
+              )}
+            </View>
+          )}
           <View style={styles.measures}>
             <View style={styles.chips}>
               {MEASURES.map((measure) => (
@@ -298,8 +331,9 @@ export function NewPrScreen() {
             )}
           </View>
           <DateField
-            value={entryDate(date, today)}
+            value={entryDate(date, latest)}
             today={today}
+            latest={latest}
             onPick={setDate}
             onCalendarLayout={scrollToEnd}
           />
@@ -321,7 +355,7 @@ export function NewPrScreen() {
         </ScrollView>
         {/* The bottom padding keeps Save clear of the home indicator. */}
         <View style={{ paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
-          <MainButton label="Save" onPress={save} disabled={!toSave(fields, fixed, now)} />
+          <MainButton label="Save" onPress={save} disabled={!toStore} />
         </View>
       </Screen>
     </KeyboardAvoidingView>
@@ -332,6 +366,8 @@ const styles = StyleSheet.create({
   keyboard: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   fields: { gap: 16, paddingTop: 16, paddingBottom: 8 },
+  label: { ...sizes.fieldLabel, color: colors.mutedText },
+  name: { fontSize: sizes.input.fontSize, color: colors.text },
   measures: { gap: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

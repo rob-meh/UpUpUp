@@ -1,5 +1,6 @@
 import {
   defaultRanking,
+  fieldsFromEntry,
   keepTyped,
   measuresOn,
   rankingOptions,
@@ -11,6 +12,7 @@ import {
   type NewPrFields,
 } from './newPrForm';
 import type { Measure, Ranking } from './ranking';
+import type { NewEntry } from './store';
 
 const fields: NewPrFields = {
   name: 'Back Squat',
@@ -188,4 +190,42 @@ test('a picked ranking is saved, and its measure is required', () => {
   // The 1 that Weight fills in counts when reps is what ranks.
   const byReps: Ranking = { measure: 'reps', timeDirection: 'faster' };
   expect(save({ weight: '' }, byReps)?.entry.reps).toBe(1);
+});
+
+const blank: NewEntry = {
+  date: '2026-03-01',
+  weight: null,
+  reps: null,
+  time: null,
+  calories: null,
+  distance: null,
+  distanceUnit: null,
+  notes: null,
+};
+
+test.each<[string, Partial<NewEntry>, Measure]>([
+  ['1 rep and a decimal weight', { weight: 187.5, reps: 1 }, 'weight'],
+  ['reps only', { reps: 30 }, 'reps'],
+  ['a time under a minute', { time: 45 }, 'time'],
+  ['90 minutes', { time: 5400 }, 'time'],
+  ['a time over an hour', { time: 3900 }, 'time'],
+  ['calories', { calories: 50 }, 'calories'],
+  ['km to two places', { distance: 1.25, distanceUnit: 'km' }, 'distance'],
+  ['miles', { distance: 3.11, distanceUnit: 'mi' }, 'distance'],
+  ['notes', { weight: 315, reps: 3, notes: 'belt' }, 'weight'],
+  ['a date after today', { weight: 315, reps: 3, date: '2026-03-02' }, 'weight'],
+  ['values besides the ranked one', { time: 94, weight: 45, reps: 10, calories: 12 }, 'time'],
+  [
+    'every value',
+    { weight: 45, reps: 2, time: 61, calories: 3, distance: 500, distanceUnit: 'm' },
+    'reps',
+  ],
+])('saving an untouched entry keeps %s', (_, values, measure) => {
+  const entry = { ...blank, ...values };
+  const ranking: Ranking = { measure, timeDirection: 'faster' };
+  const latest = entry.date > '2026-03-01' ? entry.date : '2026-03-01';
+
+  const saved = toSave(fieldsFromEntry('Row', entry), ranking, now, latest);
+
+  expect(saved?.entry).toEqual(entry);
 });
