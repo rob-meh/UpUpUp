@@ -52,4 +52,5 @@ The PNGs show the intended look. They are references only: if one conflicts with
 - Plates: the mockup allows targets up to 1,500 lb. The limit is 1,000
 - Main buttons: the mockups show them flat. They are framed keys (SPEC.md section 3) with the same outer height
 - Reset: both modes read "Tap to confirm" (the Grid mockup's code says "Confirm?")
+- "HELL YEA!" is the one screen that isn't on the plain dark background: steel diamond plate and fire (SPEC.md 4.5). Both pictures are our own, made with a script
 - There is no mockup for "HELL YEA!", editing an entry, or changing a ranking. Follow SPEC.md and match the existing screens

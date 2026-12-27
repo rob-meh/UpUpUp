@@ -1,4 +1,11 @@
-import { bestsByGroup, type Entry, headline, isNewBest, type Ranking } from './ranking';
+import {
+  bestsByGroup,
+  type Entry,
+  headline,
+  isNewBest,
+  type Ranking,
+  sharedMeasures,
+} from './ranking';
 
 let clock = 0;
 function entry(fields: Partial<Entry>): Entry {
@@ -196,4 +203,13 @@ describe('isNewBest', () => {
     const same = entry({ time: 200, distance: 1000, distanceUnit: 'm' });
     expect(isNewBest(same, others, rank('time'))).toBe(false);
   });
+});
+
+test('the shared measures are the ones every entry has', () => {
+  expect(
+    sharedMeasures([
+      entry({ weight: 315, reps: 1, time: 60, distance: 5, distanceUnit: 'km' }),
+      entry({ weight: 275, reps: 5, calories: 10 }),
+    ]),
+  ).toEqual(['weight', 'reps']);
 });

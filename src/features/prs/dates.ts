@@ -18,9 +18,14 @@ export function endOfDay(date: Date): Date {
 // Not `toLocaleDateString`, so the text doesn't change with the phone's language.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** `YYYY-MM-DD` as `Dec 20, 2026`. */
+export function formatDay(date: string): string {
+  const day = parseLocalDate(date);
+  return `${MONTHS[day.getMonth()]} ${day.getDate()}, ${day.getFullYear()}`;
+}
+
 /** `Today, Dec 24, 2026`, or `Dec 20, 2026` for any other day. Both arguments are `YYYY-MM-DD`. */
 export function formatDate(date: string, today: string): string {
-  const day = parseLocalDate(date);
-  const text = `${MONTHS[day.getMonth()]} ${day.getDate()}, ${day.getFullYear()}`;
+  const text = formatDay(date);
   return date === today ? `Today, ${text}` : text;
 }

@@ -8,6 +8,11 @@ export const colors = {
   mutedText: '#A6ABB3', // also inactive tabs
   accent: '#FF7A1A',
   onAccent: '#0E0F11',
+  // "HELL YEA!" (SPEC.md 4.5)
+  steel: '#3E444B', // under the diamond plate picture, and its average color
+  hellYeaText: '#FFF4D6', // white-hot
+  hellYeaOutline: '#0E0F11',
+  ember: '#FFC24A',
   border: '#6B717B', // inputs, chips, Grid lines
   tabBarBorder: '#2A2D33',
   barbellShaft: '#8B919A', // shaft and sleeve
@@ -47,6 +52,15 @@ export const sizes = {
     fontWeight: '700',
   },
   bigButton: { height: 180, fontSize: 56, fontWeight: '800' },
+  hellYea: {
+    showMs: 2000, // SPEC.md 4.5
+    ignoreTapsMs: 500,
+    popMs: 250,
+    popFrom: 0.6,
+    text: { fontSize: 72, fontWeight: '900' },
+    outline: 5, // around each letter
+    drop: 5, // how far the outline reaches down, which lifts the text off the steel
+  },
   stepChip: { height: 48, borderRadius: 24, gap: 8, paddingHorizontal: 0 },
   tally: { countFontSize: 140, countFontWeight: '800', gap: 14, bottomPadding: 14 },
   actionRow: { gap: 12 },
@@ -63,6 +77,25 @@ export const sizes = {
     nameMinWidth: 100,
     name: { fontSize: 18, fontWeight: '600' },
     score: { fontSize: 22, fontWeight: '800' },
+  },
+  sectionTitle: { fontSize: 18, fontWeight: '700' },
+  bestCard: {
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    label: { fontSize: 14 },
+    value: { fontSize: 22, fontWeight: '800' },
+  },
+  historyRow: {
+    minHeight: 60,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    rowGap: 8,
+    detailsMinWidth: 110,
+    date: { fontSize: 16, fontWeight: '600' },
+    notes: { fontSize: 13 },
+    score: { fontSize: 18, fontWeight: '800' },
   },
   plates: {
     total: { fontSize: 56, fontWeight: '800' },

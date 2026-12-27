@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, sizes } from './theme';
-import { usePressFeedback, useReduceMotion } from './usePressFeedback';
+import { usePressFeedback } from './usePressFeedback';
 
 type Props = { label: string; onPress: () => void; disabled?: boolean };
 
@@ -12,7 +12,6 @@ type Props = { label: string; onPress: () => void; disabled?: boolean };
  */
 export function MainButton({ label, onPress, disabled = false, big }: Props & { big?: boolean }) {
   const { pressed, handlers } = usePressFeedback(onPress);
-  const reduceMotion = useReduceMotion();
 
   return (
     // The Pressable is the frame. It never moves, so the tap area stays the same.
@@ -24,15 +23,15 @@ export function MainButton({ label, onPress, disabled = false, big }: Props & { 
       {...handlers}
       style={[styles.frame, big && styles.big, disabled && styles.disabled]}
     >
-      <Key label={label} big={big} pressed={pressed} reduceMotion={reduceMotion} />
+      <Key label={label} big={big} pressed={pressed} />
     </Pressable>
   );
 }
 
-type KeyProps = { label: string; big?: boolean; pressed: Animated.Value; reduceMotion: boolean };
+type KeyProps = { label: string; big?: boolean; pressed: Animated.Value };
 
 // `memo`: a tap that redraws the screen leaves this alone, so nothing disturbs the animation.
-const Key = memo(function Key({ label, big, pressed, reduceMotion }: KeyProps) {
+const Key = memo(function Key({ label, big, pressed }: KeyProps) {
   const slide = (to: number) => pressed.interpolate({ inputRange: [0, 1], outputRange: [0, to] });
 
   return (
@@ -42,13 +41,9 @@ const Key = memo(function Key({ label, big, pressed, reduceMotion }: KeyProps) {
       </View>
       <Animated.View
         testID="key-face"
-        // With Reduce Motion the key stays put and only gets darker.
-        style={[styles.face, !reduceMotion && { transform: [{ translateY: slide(travel) }] }]}
+        style={[styles.face, { transform: [{ translateY: slide(travel) }] }]}
       >
-        <Animated.View
-          testID="key-shade"
-          style={[styles.shade, { opacity: slide(reduceMotion ? 0.3 : 0.14) }]}
-        />
+        <Animated.View testID="key-shade" style={[styles.shade, { opacity: slide(0.14) }]} />
         <Text
           // A big label is large already; scaled up further it wouldn't fit.
           allowFontScaling={!big}
@@ -80,9 +75,23 @@ export function SecondaryButton({
 }
 
 /** A text link, such as Cancel. */
-export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function LinkButton({
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  /** What VoiceOver reads, if not the label. */
+  accessibilityLabel?: string;
+  onPress: () => void;
+}) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={styles.link}
+    >
       <Text style={styles.linkLabel}>{label}</Text>
     </Pressable>
   );

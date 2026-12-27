@@ -22,7 +22,8 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Bottom tabs: **PRs**, **Counter**, **Plates**
 - Dark theme, orange accent `#FF7A1A`, dark text on orange
 - Large touch targets (44 pt minimum), one-thumb use, as little typing as possible
-- Main (orange) buttons are keys in a dark frame. A key drops on touch-down, quickly and without bouncing, with a heavy vibration. Nothing vibrates on release. Sliding the finger off cancels. With Reduce Motion on, the key darkens without moving. Disabled buttons don't move or vibrate
+- Main (orange) buttons are keys in a dark frame. A key drops on touch-down, quickly and without bouncing, with a heavy vibration. Nothing vibrates on release. Sliding the finger off cancels. Disabled buttons don't move or vibrate
+- The app ignores the iPhone's Reduce Motion setting: it never reads it, and everything animates the same with it on. Screen transitions that iOS changes by itself are left to iOS
 
 ## 4. PRs tab
 
@@ -70,6 +71,10 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Exercise suggestions appear once you start typing, match anywhere in the name, list the most recently saved first, and show at most 4
 - Remember each exercise's chosen measures. When the name is a known exercise's, typed or picked from the suggestions, its last used measures replace the ones that were on. A measure with a value already typed stays on, and can still be turned off. A measure you typed in and then turned off stays off when the name changes, unless the exercise is ranked by it. Remembered Reps with Weight counts as the Reps that Weight turned on
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
+- Saving a new entry, wherever the form was opened from, opens the screen of the exercise it was saved to. Back from there goes to the exercise list
+- When editing an entry, the chips on are the measures it has values for. Turning a chip off removes that value on Save, without confirmation
+- Editing an entry doesn't change the measures remembered for the next New PR
+- An entry dated after today, because the phone has since moved west, keeps its date when edited
 - Entries that are not bests are still saved
 
 Entering values:
@@ -103,7 +108,10 @@ Entering values:
 - The first entry in a new group of an existing exercise also counts
 - Never for the first entry of a new exercise, and never for an edit
 - A backdated entry counts if it beats every entry in its group, whatever their dates
-- Full-screen orange with big dark text and a vibration. It goes away after about 2 seconds or on a tap, and lands on the exercise screen
+- Full-screen steel diamond plate with big white-hot text, outlined in black, and a vibration. It goes away after about 2 seconds or on a tap, and lands on the exercise screen
+- Taps in the first 0.5 seconds are ignored, so a double tap on Save doesn't skip it
+- The text pops in
+- Realistic fire blasts up from the bottom of the screen, behind the text, with embers, and flickers intensely until it goes away. It never delays a tap or the exercise screen
 
 ## 5. Counter tab
 A switch between two modes. Each keeps its own state until reset, including after closing the app, and the tab reopens in the mode last used. No history, no timer. The screen stays awake only while this tab is open.

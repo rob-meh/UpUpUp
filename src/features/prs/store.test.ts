@@ -3,10 +3,13 @@ import { migrations } from '../../db/migrations';
 import { openTestDatabase } from '../../db/testDatabase';
 import { headline, type Measure, type Ranking } from './ranking';
 import {
+  changeRanking,
+  deleteEntry,
   findExercise,
   loadExercise,
   loadExercises,
   saveEntry,
+  updateEntry,
   type NewEntry,
   type Save,
 } from './store';
@@ -238,4 +241,182 @@ test.each<[string, Partial<NewEntry>]>([
 
   expect(count(db, 'exercises')).toBe(0);
   expect(count(db, 'entries')).toBe(0);
+});
+
+const rows = (db: ReturnType<typeof emptyDatabase>) => ({
+  exercises: db.getAllSync('SELECT * FROM exercises ORDER BY id'),
+  entries: db.getAllSync('SELECT * FROM entries ORDER BY id'),
+});
+
+test('updating an entry changes only that row, and moves its exercise to the top', () => {
+  const db = emptyDatabase();
+  const first = saveEntry(db, squat(), 1000);
+  saveEntry(db, squat({ weight: 225 }), 2000);
+  saveEntry(db, squat({}, { name: 'Deadlift' }), 3000);
+  const before = rows(db);
+  const entry: NewEntry = { ...blank, date: '2026-02-01', weight: 320, reps: 2, notes: 'belt' };
+
+  updateEntry(db, first.exerciseId, first.entryId, entry, 4000);
+
+  const after = rows(db);
+  expect(after.exercises).toEqual(before.exercises);
+  expect(after.entries.slice(1)).toEqual(before.entries.slice(1));
+  const [squats] = loadExercises(db);
+  expect(squats!.name).toBe('Back Squat');
+  expect(squats!.entries.find(({ id }) => id === first.entryId)).toEqual({
+    ...entry,
+    id: first.entryId,
+    savedAt: 4000,
+  });
+  expect(headline(squats!.entries, byWeight)!.entry.weight).toBe(320);
+});
+
+test.each<[string, number, number, Partial<NewEntry>]>([
+  ['an unknown entry', 0, 99, { weight: 100, reps: 1 }],
+  ["another exercise's entry", 1, 0, { weight: 100, reps: 1 }],
+  ['no value for the ranked measure', 0, 0, { reps: 5 }],
+  ['a number that is not finite', 0, 0, { weight: Infinity, reps: 1 }],
+  ['a weight without reps', 0, 0, { weight: 100 }],
+])('refuses to update with %s', (_, exerciseOffset, entryOffset, values) => {
+  const db = emptyDatabase();
+  const { exerciseId, entryId } = saveEntry(db, squat(), 1000);
+  saveEntry(db, squat({}, { name: 'Deadlift' }), 2000);
+  const before = rows(db);
+
+  expect(() =>
+    updateEntry(db, exerciseId + exerciseOffset, entryId + entryOffset, { ...blank, ...values }),
+  ).toThrow();
+
+  expect(rows(db)).toEqual(before);
+});
+
+/** Two Back Squat entries, saved around another exercise's one. */
+function threeEntries() {
+  const db = emptyDatabase();
+  const first = saveEntry(db, squat(), 1000);
+  const other = saveEntry(db, squat({}, { name: 'Deadlift' }), 2000);
+  const second = saveEntry(db, squat({ weight: 325 }), 3000);
+  return { db, first, other, second };
+}
+
+test('delete removes only that entry', () => {
+  const { db, first, second } = threeEntries();
+  const before = rows(db);
+
+  deleteEntry(db, first.exerciseId, second.entryId);
+
+  expect(rows(db)).toEqual({
+    exercises: before.exercises,
+    entries: before.entries.filter((row) => (row as { id: number }).id !== second.entryId),
+  });
+});
+
+test('deleting the last entry removes its exercise and nothing else', () => {
+  const { db, first, other } = threeEntries();
+  const before = rows(db);
+
+  deleteEntry(db, other.exerciseId, other.entryId);
+
+  expect(rows(db)).toEqual({
+    exercises: before.exercises.filter((row) => (row as { id: number }).id === first.exerciseId),
+    entries: before.entries.filter((row) => (row as { id: number }).id !== other.entryId),
+  });
+});
+
+test.each([
+  ['an unknown entry', 0, 99],
+  ["another exercise's entry", 1, 0],
+])('refuses to delete %s', (_, exerciseOffset, entryOffset) => {
+  const { db, first } = threeEntries();
+  const before = rows(db);
+
+  expect(() =>
+    deleteEntry(db, first.exerciseId + exerciseOffset, first.entryId + entryOffset),
+  ).toThrow();
+
+  expect(rows(db)).toEqual(before);
+});
+
+test('a delete that fails part way keeps the entry', () => {
+  const { db, other } = threeEntries();
+  db.execSync(`CREATE TRIGGER keep BEFORE DELETE ON exercises
+    BEGIN SELECT RAISE(ABORT, 'no'); END`);
+  const before = rows(db);
+
+  expect(() => deleteEntry(db, other.exerciseId, other.entryId)).toThrow();
+
+  expect(rows(db)).toEqual(before);
+});
+
+const rankingOf = (db: ReturnType<typeof emptyDatabase>, id: number) =>
+  loadExercise(db, id)!.ranking;
+
+test('changing the ranking changes only that, and no entry', () => {
+  const { db, first } = threeEntries();
+  const before = rows(db);
+
+  changeRanking(db, first.exerciseId, { measure: 'reps', timeDirection: 'faster' });
+
+  expect(rankingOf(db, first.exerciseId)).toEqual({ measure: 'reps', timeDirection: 'faster' });
+  // Whole rows, so `saved_at` is compared too.
+  expect(rows(db)).toEqual({
+    entries: before.entries,
+    exercises: before.exercises.map((row) =>
+      (row as { id: number }).id === first.exerciseId
+        ? { ...(row as object), ranking_measure: 'reps' }
+        : row,
+    ),
+  });
+
+  changeRanking(db, first.exerciseId, byWeight);
+
+  expect(rows(db)).toEqual(before);
+});
+
+test("another exercise's entries don't stop a change of ranking", () => {
+  const db = emptyDatabase();
+  const { exerciseId } = saveEntry(db, squat({}, { ranking: { ...byWeight, measure: 'reps' } }));
+  // No weight, so it would block the change if its entry counted.
+  saveEntry(db, {
+    name: 'Run',
+    entry: { ...blank, time: 600 },
+    measures: ['time'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+
+  changeRanking(db, exerciseId, byWeight);
+
+  expect(rankingOf(db, exerciseId)).toEqual(byWeight);
+});
+
+test('changing the ranking keeps the time direction picked', () => {
+  const db = emptyDatabase();
+  const { exerciseId } = saveEntry(db, {
+    name: 'Plank',
+    entry: { ...blank, time: 60 },
+    measures: ['time'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+
+  changeRanking(db, exerciseId, { measure: 'time', timeDirection: 'longer' });
+
+  expect(rankingOf(db, exerciseId)).toEqual({ measure: 'time', timeDirection: 'longer' });
+});
+
+test.each<[string, number, Measure]>([
+  ['to a measure no entry has', 0, 'calories'],
+  ['to a measure one entry lacks', 0, 'time'],
+  ['of an unknown exercise', 99, 'reps'],
+])('refuses to change the ranking %s', (_, offset, measure) => {
+  const { db, first } = threeEntries();
+  // One entry with a time, the others without.
+  db.runSync('UPDATE entries SET time = 60 WHERE id = ?', first.entryId);
+  const before = rows(db);
+
+  expect(() =>
+    changeRanking(db, first.exerciseId + offset, { measure, timeDirection: 'longer' }),
+  ).toThrow();
+
+  // The exercise rows too, so the ranking is as it was.
+  expect(rows(db)).toEqual(before);
 });

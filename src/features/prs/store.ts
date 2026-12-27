@@ -2,7 +2,7 @@
 
 import type { Database } from '../../db/migrate';
 import { cleanName, nameKey } from './names';
-import type { Entry, Measure, Ranking } from './ranking';
+import { type Entry, type Measure, type Ranking, sharedMeasures } from './ranking';
 
 export type NewEntry = Omit<Entry, 'savedAt'> & { notes: string | null };
 
@@ -47,6 +47,19 @@ const ENTRIES = `SELECT id, exercise_id AS exerciseId, date, weight, reps, time,
 
 const NEWEST_FIRST = 'ORDER BY date DESC, saved_at DESC, id DESC';
 
+function checkFinite(entry: NewEntry) {
+  // SQLite would store NaN as null, and Infinity would be the best forever.
+  if (Object.values(entry).some((value) => typeof value === 'number' && !Number.isFinite(value))) {
+    throw new Error('The entry has a number that is not finite');
+  }
+}
+
+function checkRanked(entry: NewEntry, rankedBy: Measure) {
+  if (entry[rankedBy] === null) {
+    throw new Error(`The entry has no ${rankedBy}, which the exercise is ranked by`);
+  }
+}
+
 /**
  * Saves a new entry, creating the exercise if its name is new. It all happens or none of it does.
  * Throws if the measure the exercise is ranked by is off or has no value, or a number isn't finite.
@@ -56,10 +69,7 @@ export function saveEntry(
   { name, entry, measures, ranking }: Save,
   now = Date.now(),
 ): { exerciseId: number; entryId: number } {
-  // SQLite would store NaN as null, and Infinity would be the best forever.
-  if (Object.values(entry).some((value) => typeof value === 'number' && !Number.isFinite(value))) {
-    throw new Error('The entry has a number that is not finite');
-  }
+  checkFinite(entry);
   const saved = { exerciseId: 0, entryId: 0 };
   db.withTransactionSync(() => {
     const key = nameKey(name);
@@ -71,9 +81,7 @@ export function saveEntry(
     if (!measures.includes(rankedBy)) {
       throw new Error(`The ranking measure, ${rankedBy}, is not turned on`);
     }
-    if (entry[rankedBy] === null) {
-      throw new Error(`The entry has no ${rankedBy}, which the exercise is ranked by`);
-    }
+    checkRanked(entry, rankedBy);
 
     const lastMeasures = JSON.stringify(measures);
     if (existing) {
@@ -107,6 +115,96 @@ export function saveEntry(
     ).lastInsertRowId;
   });
   return saved;
+}
+
+/**
+ * Replaces the values of one of the exercise's entries. The exercise itself is not changed, so the
+ * next New PR starts with the same measures (SPEC.md 4.3). Throws if the entry isn't the
+ * exercise's, the measure it is ranked by has no value, or a number isn't finite.
+ */
+export function updateEntry(
+  db: Database,
+  exerciseId: number,
+  entryId: number,
+  entry: NewEntry,
+  now = Date.now(),
+): void {
+  checkFinite(entry);
+  db.withTransactionSync(() => {
+    const existing = db.getFirstSync<{ ranking_measure: Measure }>(
+      `SELECT ranking_measure FROM entries JOIN exercises ON exercises.id = entries.exercise_id
+        WHERE entries.id = ? AND exercise_id = ?`,
+      entryId,
+      exerciseId,
+    );
+    if (!existing) throw new Error('The exercise has no such entry');
+    checkRanked(entry, existing.ranking_measure);
+
+    db.runSync(
+      `UPDATE entries SET date = ?, weight = ?, reps = ?, time = ?, calories = ?, distance = ?,
+        distance_unit = ?, notes = ?, saved_at = ? WHERE id = ? AND exercise_id = ?`,
+      entry.date,
+      entry.weight,
+      entry.reps,
+      entry.time,
+      entry.calories,
+      entry.distance,
+      entry.distanceUnit,
+      entry.notes,
+      now,
+      entryId,
+      exerciseId,
+    );
+  });
+}
+
+/**
+ * Deletes one of the exercise's entries, and the exercise too if that was its last one. It all
+ * happens or none of it does. Throws if the entry isn't the exercise's.
+ */
+export function deleteEntry(db: Database, exerciseId: number, entryId: number): void {
+  db.withTransactionSync(() => {
+    const existing = db.getFirstSync(
+      'SELECT id FROM entries WHERE id = ? AND exercise_id = ?',
+      entryId,
+      exerciseId,
+    );
+    if (!existing) throw new Error('The exercise has no such entry');
+
+    // The entry first: the exercise can't go while an entry points to it.
+    db.runSync('DELETE FROM entries WHERE id = ? AND exercise_id = ?', entryId, exerciseId);
+    db.runSync(
+      `DELETE FROM exercises WHERE id = ?
+        AND NOT EXISTS (SELECT 1 FROM entries WHERE exercise_id = ?)`,
+      exerciseId,
+      exerciseId,
+    );
+  });
+}
+
+/**
+ * Changes what the exercise is ranked by. No entry is changed. Throws, leaving the ranking as it
+ * was, if there is no such exercise or one of its entries lacks the measure.
+ */
+export function changeRanking(
+  db: Database,
+  exerciseId: number,
+  { measure, timeDirection }: Ranking,
+): void {
+  db.withTransactionSync(() => {
+    const exercise = loadExercise(db, exerciseId);
+    if (!exercise) throw new Error('There is no such exercise');
+    if (!sharedMeasures(exercise.entries).includes(measure)) {
+      throw new Error(`Not every entry has ${measure}`);
+    }
+
+    db.runSync(
+      'UPDATE exercises SET ranking_measure = ?, time_direction = ? WHERE id = ?',
+      measure,
+      timeDirection,
+      exerciseId,
+    );
+  });
 }
 
 function toExercise(row: ExerciseRow, entries: readonly EntryRow[]): Exercise {

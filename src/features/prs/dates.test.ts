@@ -1,4 +1,4 @@
-import { endOfDay, formatDate, localDate, parseLocalDate } from './dates';
+import { endOfDay, formatDate, formatDay, localDate, parseLocalDate } from './dates';
 
 test('gives the local date at both ends of the day', () => {
   expect(localDate(new Date(2026, 11, 31, 0, 0))).toBe('2026-12-31');
@@ -22,4 +22,8 @@ test('the end of the day is the same day', () => {
 test('says Today only for today', () => {
   expect(formatDate('2026-12-24', '2026-12-24')).toBe('Today, Dec 24, 2026');
   expect(formatDate('2027-01-05', '2027-01-06')).toBe('Jan 5, 2027');
+});
+
+test('gives a day without saying Today', () => {
+  expect(formatDay('2027-01-05')).toBe('Jan 5, 2027');
 });

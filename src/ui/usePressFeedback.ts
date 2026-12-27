@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing } from 'react-native';
+import { useRef, useState } from 'react';
+import { Animated, Easing } from 'react-native';
 
 // Short enough to feel like a click, long enough to be seen.
 const DOWN_MS = 40;
@@ -10,19 +10,6 @@ function vibrate() {
   // Not awaited: the tap must not wait for the vibration, and a phone that
   // can't vibrate is not an error worth showing.
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
-}
-
-/** Whether Reduce Motion is on in the iPhone's settings. Follows changes to it. */
-export function useReduceMotion() {
-  const [reduceMotion, setReduceMotion] = useState(false);
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(setReduceMotion)
-      .catch(() => {});
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => subscription.remove();
-  }, []);
-  return reduceMotion;
 }
 
 /**

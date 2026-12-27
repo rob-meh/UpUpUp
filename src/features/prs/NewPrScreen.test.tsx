@@ -76,13 +76,14 @@ test('focusing Reps selects the number, so typing replaces it', async () => {
   expect(setSelection).toHaveBeenCalledWith(0, 1);
 });
 
-test('Save stores the entry and the list shows it', async () => {
+test('Save stores the entry, opens its exercise, and the list shows it', async () => {
   const app = await openForm();
   await fill('Back Squat', '315');
 
   await fireEvent.press(button('Save'));
 
-  expect(app.getPathname()).toBe('/');
+  expect(app.getPathname()).toBe(`/exercise/${stored()[0]!.id}`);
+  await tap('Back to PRs');
   const row = within(screen.getByTestId('exercise-row'));
   expect(row.getByText('Back Squat')).toBeOnTheScreen();
   expect(row.getByText('315 lb × 1')).toBeOnTheScreen();
@@ -131,10 +132,12 @@ test('the same name, however typed, adds to the same exercise', async () => {
   await openForm();
   await fill('Back Squat', '315');
   await fireEvent.press(button('Save'));
+  await tap('Back to PRs');
 
   await fireEvent.press(button('+ New PR'));
   await fill('back  squat ', '225');
   await fireEvent.press(button('Save'));
+  await tap('Back to PRs');
 
   expect(screen.getAllByTestId('exercise-row')).toHaveLength(1);
   expect(stored()[0]!.entries).toHaveLength(2);
@@ -344,6 +347,7 @@ test('saves calories, and ranks a calories-only exercise by them', async () => {
   await type('Calories', '42');
 
   await tap('Save');
+  await tap('Back to PRs');
 
   expect(screen.getByText('42 cal')).toBeOnTheScreen();
   expect(stored()[0]!.ranking.measure).toBe('calories');
