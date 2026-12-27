@@ -10,7 +10,7 @@ This address opens the latest version of `main` in Expo Go. Copy it, paste it in
 exp://u.expo.dev/a22da6ba-6be0-4d0a-82ac-e5c412babf00?runtime-version=exposdk:58.0.0&channel-name=main
 ```
 
-A new version is published each time `main` changes. The `58.0.0` in the address is the Expo SDK version, so it changes when the SDK is upgraded.
+A new version is published each time `main` changes, once lint, type check and tests pass. The `58.0.0` in the address is the Expo SDK version, so it changes when the SDK is upgraded.
 
 **Data logged in Expo Go is test data.** It will not carry over to the real app.
 
