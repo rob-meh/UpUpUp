@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native';
 
 import { colors, sizes } from './theme';
 
@@ -7,12 +7,24 @@ type Props = {
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
+  /** Changes the chip's size or how it shares a row. */
+  style?: StyleProp<ViewStyle>;
+  /** What VoiceOver reads instead of the label. */
+  accessibilityLabel?: string;
 };
 
-export function Chip({ label, selected, onPress, disabled = false }: Props) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  disabled = false,
+  style,
+  accessibilityLabel,
+}: Props) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
@@ -21,6 +33,7 @@ export function Chip({ label, selected, onPress, disabled = false }: Props) {
         selected && styles.selected,
         // A locked-on chip is not faded: its label has to stay readable.
         disabled && !selected && styles.disabled,
+        style,
       ]}
     >
       <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
