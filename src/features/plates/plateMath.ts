@@ -9,6 +9,11 @@ export type TargetLoad = {
   message: string | null;
 };
 
+/** Every plate, heaviest first. */
+export const PLATES: readonly Plate[] = [55, 45, 35, 25, 15, 10, 5, 2.5];
+
+export const MAX_PER_SIDE = 10;
+
 const MAX_TARGET = 1000;
 
 // No 55s: the gym has only two.
@@ -19,6 +24,22 @@ const TARGET_PATTERN = /^(\d+(\.\d?)?|\.\d)$/;
 
 export function totalWeight(bar: Bar, perSide: readonly Plate[]): number {
   return perSide.reduce<number>((total, plate) => total + 2 * plate, bar);
+}
+
+export function countOf(perSide: readonly Plate[], plate: Plate): number {
+  return perSide.filter((other) => other === plate).length;
+}
+
+/** Adds one plate per side, keeping heaviest first. Does nothing at MAX_PER_SIDE. */
+export function addPlate(perSide: readonly Plate[], plate: Plate): Plate[] {
+  if (countOf(perSide, plate) >= MAX_PER_SIDE) return [...perSide];
+  return [...perSide, plate].sort((a, b) => b - a);
+}
+
+/** Takes one plate per side off. Does nothing when there is none. */
+export function removePlate(perSide: readonly Plate[], plate: Plate): Plate[] {
+  const index = perSide.indexOf(plate);
+  return perSide.filter((_, i) => i !== index);
 }
 
 /**
