@@ -11,6 +11,7 @@ import {
   next,
   parseGrid,
   removeColumn,
+  removeRound,
   renameColumn,
   resetGrid,
   roundTotal,
@@ -232,6 +233,67 @@ describe('columns', () => {
   it('replaces the value of the neighbour that takes over the selection', () => {
     const typed = type(selectCell(filled(1, 2), 0, 0), 4);
     expect(firstCell(type(removeColumn(typed, 0), 5))).toBe(5);
+  });
+});
+
+describe('removing a round', () => {
+  // Three rounds: 1 2 / 3 4 / 5 6.
+  const three = filled(1, 2, 3, 4, 5, 6);
+
+  it.each([
+    [
+      0,
+      [
+        [3, 4],
+        [5, 6],
+      ],
+    ],
+    [
+      1,
+      [
+        [1, 2],
+        [5, 6],
+      ],
+    ],
+    [
+      2,
+      [
+        [1, 2],
+        [3, 4],
+      ],
+    ],
+  ])('drops round %i and its numbers', (round, rounds) => {
+    expect(removeRound(three, round).rounds).toEqual(rounds);
+    expect(three.rounds).toHaveLength(3);
+  });
+
+  it('cannot remove the only round, or one that does not exist', () => {
+    const one = createGrid();
+    expect(removeRound(one, 0)).toBe(one);
+    expect(removeRound(three, 3)).toBe(three);
+  });
+
+  it('keeps the same cell selected when an earlier round is removed', () => {
+    const grid = removeRound(type(selectCell(three, 2, 1), 7), 0);
+    expect(grid.selected).toEqual({ round: 1, column: 1 });
+    expect(type(grid, 8).rounds[1]).toEqual([5, 78]);
+  });
+
+  it('keeps the same cell selected when a later round is removed', () => {
+    const grid = removeRound(selectCell(three, 0, 1), 2);
+    expect(grid.selected).toEqual({ round: 0, column: 1 });
+  });
+
+  it('selects the round that takes the place of a removed selected round', () => {
+    const grid = removeRound(type(selectCell(three, 1, 1), 7), 1);
+    expect(grid.selected).toEqual({ round: 1, column: 1 });
+    expect(type(grid, 8).rounds[1]).toEqual([5, 8]);
+  });
+
+  it('selects the round before when the selected last round is removed', () => {
+    const grid = removeRound(selectCell(three, 2, 1), 2);
+    expect(grid.selected).toEqual({ round: 1, column: 1 });
+    expect(grid.replaceOnDigit).toBe(true);
   });
 });
 

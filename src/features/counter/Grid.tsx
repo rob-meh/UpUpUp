@@ -31,12 +31,14 @@ import {
   type Grid as GridState,
   grandTotal,
   removeColumn,
+  removeRound,
   renameColumn,
   roundTotal,
   selectCell,
 } from './gridLogic';
 import { loadGrid, saveGrid } from './gridStorage';
 import { columnsViewport, columnsWidth, columnWidth } from './gridLayout';
+import { RoundNumber } from './RoundNumber';
 import { useRevealScroll } from './useRevealScroll';
 
 /**
@@ -72,6 +74,7 @@ export function Grid({ grid, setGrid }: Props) {
   const {
     ref: rows,
     reveal: revealRow,
+    clamp: clampRows,
     scrolled: rowsScrolled,
     measured: rowsMeasured,
   } = useRevealScroll({ axis: 'y', itemSize: sizes.grid.cell.height, gap: sizes.grid.columnGap });
@@ -88,7 +91,8 @@ export function Grid({ grid, setGrid }: Props) {
   const columnsContentWidth = useRef(0);
   // Set by +, until the new column has been scrolled into view.
   const added = useRef(false);
-  // Set by Remove, until the new grid is drawn: removing a column doesn't scroll to the selection.
+  // Set by Remove, until the new grid is drawn: removing a column or round doesn't scroll to the
+  // selection.
   const removing = useRef(false);
 
   // The round numbers and round totals are outside the rounds' ScrollView and follow it,
@@ -126,7 +130,7 @@ export function Grid({ grid, setGrid }: Props) {
   }, [editing, finish, onTouchAway]);
 
   // On each new selection, not on typing or adding a column, which keep `selected` the same
-  // object. Removing a column can change it too, and is skipped.
+  // object. Removing a column or round can change it too, and is skipped.
   useEffect(() => {
     if (!removing.current) revealRow(round, false);
   }, [revealRow, round, grid.selected]);
@@ -157,6 +161,20 @@ export function Grid({ grid, setGrid }: Props) {
     ]);
   }
 
+  function confirmRemoveRound(r: number) {
+    Alert.alert(`Remove round ${r + 1}?`, 'Its numbers will be deleted.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          removing.current = true;
+          setGrid((current) => removeRound(current, r));
+        },
+      },
+    ]);
+  }
+
   return (
     <View style={styles.grid}>
       <View style={styles.table}>
@@ -169,11 +187,13 @@ export function Grid({ grid, setGrid }: Props) {
           <View style={styles.body}>
             <Animated.View testID="round-numbers" style={[styles.follower, follow]}>
               {grid.rounds.map((_, r) => (
-                <View key={r} style={styles.sideCell}>
-                  <Text allowFontScaling={false} style={styles.muted}>
-                    {r + 1}
-                  </Text>
-                </View>
+                <RoundNumber
+                  key={r}
+                  round={r}
+                  // The last round stays.
+                  removable={grid.rounds.length > 1}
+                  onRemove={() => confirmRemoveRound(r)}
+                />
               ))}
             </Animated.View>
           </View>
@@ -245,9 +265,12 @@ export function Grid({ grid, setGrid }: Props) {
                 if (rowsMeasured(height)) revealRow(round, true);
               }}
               onContentSizeChange={(_, height) => {
-                if (height === roundsHeight.current) return;
+                const before = roundsHeight.current;
+                if (height === before) return;
                 roundsHeight.current = height;
-                revealRow(round, true);
+                // Rounds were removed: stay put, but not past the end.
+                if (height < before) clampRows(height);
+                else revealRow(round, true);
               }}
             >
               {grid.rounds.map((cells, r) => (

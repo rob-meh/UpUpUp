@@ -1016,3 +1016,160 @@ test('a failed read does not overwrite the saved grid', async () => {
   await reopen();
   expectCell(1, 1, '8');
 });
+
+const roundNumber = (round: number) => screen.getByLabelText(`Round ${round}`);
+
+async function holdRound(round: number) {
+  await touchStart(roundNumber(round));
+  await fireEvent(roundNumber(round), 'longPress');
+}
+
+// Three rounds: 1 2 / 3 4 / 5, with the last cell of round 3 selected and blank.
+async function openThreeRounds() {
+  await open();
+  await press('1', 'Next', '2', 'Next', '3', 'Next', '4', 'Next', '5', 'Next');
+}
+
+test('holding a round number asks, and Cancel keeps the round', async () => {
+  const { alert, choose } = watchAlert();
+  await openThreeRounds();
+
+  await holdRound(2);
+  expect(alert.mock.lastCall?.slice(0, 2)).toEqual([
+    'Remove round 2?',
+    'Its numbers will be deleted.',
+  ]);
+  await choose('Cancel');
+
+  expectCell(2, 1, '3');
+  expectCell(3, 1, '5');
+  expect(grandTotal()).toHaveTextContent('15', { exact: true });
+});
+
+test('removing a round renumbers the later ones and updates the totals', async () => {
+  const { choose } = watchAlert();
+  await openThreeRounds();
+
+  await holdRound(2);
+  await choose('Remove');
+
+  expectCell(1, 1, '1');
+  expectCell(2, 1, '5');
+  expect(screen.queryByLabelText('Round 3')).not.toBeOnTheScreen();
+  expect(roundTotal(2)).toHaveTextContent('5', { exact: true });
+  expect(columnTotal(1)).toHaveTextContent('6', { exact: true });
+  expect(columnTotal(2)).toHaveTextContent('2', { exact: true });
+  expect(grandTotal()).toHaveTextContent('8', { exact: true });
+  // The same cell, now in round 2.
+  expect(cell(2, 2)).toBeSelected();
+  await press('9');
+  expectCell(2, 2, '9');
+});
+
+test('Next adds a round again after one is removed, and the removal is kept', async () => {
+  const { choose } = watchAlert();
+  await openThreeRounds();
+  await holdRound(1);
+  await choose('Remove');
+
+  await press('Next');
+  expectCell(3, 1, 'blank');
+  await reopen();
+
+  expectCell(1, 1, '3');
+  expectCell(2, 1, '5');
+  expectCell(3, 1, 'blank');
+});
+
+test('the only round cannot be removed', async () => {
+  const { alert } = watchAlert();
+  alert.mockClear();
+  await open();
+
+  expect(roundNumber(1).props.accessibilityHint).toBeUndefined();
+  expect(screen.queryByRole('button', { name: 'Round 1' })).not.toBeOnTheScreen();
+  await holdRound(1);
+
+  expect(alert).not.toHaveBeenCalled();
+});
+
+// Six rounds, scrolled to the bottom, with a cell in round 1 selected.
+async function openScrolledDown() {
+  await open();
+  await layOut();
+  await press(...Array<string>(10).fill('Next'));
+  await fireEvent(rounds(), 'contentSizeChange', 300, rowTop(7));
+  await tap('Round 1, Ex 1, blank');
+  await fireEvent.scroll(rounds(), { nativeEvent: { contentOffset: { y: atBottom(6) } } });
+  scrollTo.mockClear();
+}
+
+test('removing a round does not scroll back to the selection', async () => {
+  const { choose } = watchAlert();
+  await openScrolledDown();
+
+  await holdRound(5);
+  await choose('Remove');
+  expect(scrollTo).not.toHaveBeenCalled();
+  // The native size arrives later: stay as far down as the shorter content allows.
+  await fireEvent(rounds(), 'contentSizeChange', 300, rowTop(6));
+
+  expect(scrollTo.mock.calls).toEqual([scrolledTo(rowTop(6) - HEIGHT)]);
+});
+
+describe('holding a round number', () => {
+  const { Light, Heavy } = Haptics.ImpactFeedbackStyle;
+  let impact: jest.SpiedFunction<typeof Haptics.impactAsync>;
+
+  beforeEach(() => {
+    impact = jest.spyOn(Haptics, 'impactAsync').mockResolvedValue();
+  });
+  afterEach(() => impact.mockRestore());
+
+  const vibrations = () => impact.mock.calls.map(([style]) => style);
+  const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
+  test('vibrates lightly, then heavily as the confirm opens', async () => {
+    const { alert } = watchAlert();
+    alert.mockClear();
+    await openThreeRounds();
+    impact.mockClear();
+
+    await userEvent.setup().longPress(roundNumber(2), { duration: 800 });
+
+    expect(vibrations()).toEqual([Light, Heavy]);
+    expect(alert.mock.lastCall?.[0]).toBe('Remove round 2?');
+  });
+
+  test('on the only round vibrates once', async () => {
+    await open();
+
+    await userEvent.setup().longPress(roundNumber(1), { duration: 800 });
+
+    expect(vibrations()).toEqual([Light]);
+  });
+
+  // After a programmatic scroll the measured position is where the number was before it.
+  test('still asks when the measured position is stale and the finger stirs', async () => {
+    const { alert } = watchAlert();
+    alert.mockClear();
+    await openThreeRounds();
+    const finger = (pageY: number) => ({
+      persist() {},
+      currentTarget: {
+        measure(done: (...box: number[]) => void) {
+          done(0, 0, 50, 48, 0, 700);
+        },
+      },
+      nativeEvent: { touches: [], changedTouches: [], pageX: 10, pageY, timestamp: Date.now() },
+    });
+    const number = roundNumber(2);
+
+    await act(() => number.props.onResponderGrant(finger(300)));
+    await wait(150);
+    await act(() => number.props.onResponderMove(finger(302)));
+    await wait(500);
+
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+});
