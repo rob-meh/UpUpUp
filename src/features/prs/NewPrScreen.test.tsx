@@ -302,7 +302,6 @@ test('a value typed in a locked field stays when the name changes', async () => 
   storeRow();
   await openForm();
   await type('Exercise', 'Row');
-  await tap('Weight');
   await tap('Distance');
   await type('Distance', '500');
   await type('Time', '134');
@@ -310,6 +309,8 @@ test('a value typed in a locked field stays when the name changes', async () => 
   await type('Exercise', 'Row Erg');
   expect(field('Time')).toHaveDisplayValue('1:34');
   expect(chip('Time')).toBeEnabled();
+  // The new name has its own chips, where Weight is still on.
+  await tap('Weight');
   await tap('Save');
 
   const added = stored().find((exercise) => exercise.name === 'Row Erg')!;
@@ -326,10 +327,8 @@ test('reps typed for a reps exercise stay when the name changes', async () => {
   await tap('Save');
   await tap('+ New PR');
 
-  // Reps is on because of Weight when it is typed, then only because of the lock.
   await type('Exercise', 'Pull-up');
   await type('Reps', '15');
-  await tap('Weight');
   await type('Exercise', 'Pull-ups');
 
   expect(field('Reps')).toHaveDisplayValue('15');
@@ -478,4 +477,137 @@ test('notes are saved', async () => {
   await tap('Save');
 
   expect(stored()[0]!.entries[0]!.notes).toBe('Belt on');
+});
+
+const focusName = () => fireEvent(field('Exercise'), 'focus');
+
+/** Stores a Bike ranked by calories and a Back Squat, saved in that order. */
+function storeBikeAndSquat() {
+  const none = { time: null, distance: null, distanceUnit: null, notes: null, date: '2026-03-01' };
+  saveEntry(
+    openAppDatabase(),
+    {
+      name: 'Bike',
+      entry: { ...none, weight: null, reps: null, calories: 42 },
+      measures: ['calories'],
+      ranking: { measure: 'calories', timeDirection: 'faster' },
+    },
+    1,
+  );
+  saveEntry(
+    openAppDatabase(),
+    {
+      name: 'Back Squat',
+      entry: { ...none, weight: 315, reps: 1, calories: null },
+      measures: ['weight', 'reps'],
+      ranking: { measure: 'weight', timeDirection: 'faster' },
+    },
+    2,
+  );
+}
+
+const expectChips = (...selected: string[]) => {
+  for (const name of ['Weight', 'Reps', 'Time', 'Calories', 'Distance']) {
+    expect(chip(name).props.accessibilityState.selected).toBe(selected.includes(name));
+  }
+};
+
+test('typing lists matching exercises while the name has focus', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await focusName();
+  expect(screen.queryByTestId('suggestions')).toBeNull();
+
+  await type('Exercise', 'B');
+  const list = within(screen.getByTestId('suggestions'));
+  expect(
+    list.getAllByRole('button').map((row) => within(row).getByText(/./).props.children),
+  ).toEqual(['Back Squat', 'Bike']);
+  await fireEvent(field('Exercise'), 'blur');
+
+  expect(screen.queryByTestId('suggestions')).toBeNull();
+});
+
+test('tapping a suggestion fills the stored name and its last used measures', async () => {
+  storeBikeAndSquat();
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  await openForm();
+  await focusName();
+  await type('Exercise', 'bik');
+
+  await tap('Bike');
+
+  expect(field('Exercise')).toHaveDisplayValue('Bike');
+  expect(dismiss).toHaveBeenCalled();
+  expect(screen.queryByTestId('suggestions')).toBeNull();
+  expectChips('Calories');
+  expect(chip('Calories')).toBeDisabled();
+  dismiss.mockRestore();
+});
+
+test('a known name in other case and spacing turns on its measures, until it changes', async () => {
+  storeBikeAndSquat();
+  await openForm();
+
+  await type('Exercise', ' bIKE ');
+  expectChips('Calories');
+  expect(chip('Calories')).toBeDisabled();
+
+  await type('Exercise', 'Bikes');
+  expectChips('Weight', 'Reps');
+  expect(chip('Calories')).toBeEnabled();
+});
+
+test('a typed value stays on under another name, and can still be turned off', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Weight (lb)', '100');
+
+  await type('Exercise', 'Bike');
+  expectChips('Weight', 'Reps', 'Calories');
+  expect(field('Weight (lb)')).toHaveDisplayValue('100');
+
+  await tap('Weight');
+  expectChips('Calories');
+  // The same exercise, so the chips are left as they are.
+  await type('Exercise', 'Bike ');
+  expectChips('Calories');
+});
+
+test('turning Weight off on a known exercise turns off its remembered Reps', async () => {
+  storeRow();
+  saveEntry(openAppDatabase(), {
+    name: 'Sled',
+    entry: {
+      date: '2026-03-01',
+      weight: 90,
+      reps: 1,
+      time: 30,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['time', 'weight', 'reps'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+  await openForm();
+  await type('Exercise', 'Sled');
+  expectChips('Weight', 'Reps', 'Time');
+
+  await tap('Weight');
+
+  expectChips('Time');
+});
+
+test('chips chosen for a new name survive typing through a known one', async () => {
+  storeRow();
+  await openForm();
+  await tap('Calories');
+
+  await type('Exercise', 'Row');
+  expectChips('Time');
+  await type('Exercise', 'Rower');
+
+  expectChips('Weight', 'Reps', 'Calories');
 });

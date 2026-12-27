@@ -50,6 +50,35 @@ export function toggleMeasure(chosen: readonly Measure[], measure: Measure): Mea
     : [...chosen, measure];
 }
 
+/**
+ * A known exercise's last used measures, as chips tapped on. Reps saved with Weight counts as the
+ * one Weight adds, so it goes off with Weight.
+ */
+export function rememberedMeasures(last: readonly Measure[]): Measure[] {
+  return last.includes('weight') ? last.filter((measure) => measure !== 'reps') : [...last];
+}
+
+/**
+ * The measures for a name that now means another exercise: `base`, plus those on now that have a
+ * value typed, so nothing typed is hidden. Typed reps only count if Weight won't bring Reps along.
+ */
+export function keepTyped(
+  base: readonly Measure[],
+  on: readonly Measure[],
+  typed: Pick<NewPrFields, Measure>,
+): Measure[] {
+  const kept = [...base];
+  for (const measure of on) {
+    if (measure !== 'reps' && typed[measure].trim() !== '' && !kept.includes(measure)) {
+      kept.push(measure);
+    }
+  }
+  if (on.includes('reps') && typed.reps?.trim() && !kept.includes('weight')) {
+    if (!kept.includes('reps')) kept.push('reps');
+  }
+  return kept;
+}
+
 /** How a new exercise is ranked (the table in SPEC.md 4.4), or null if nothing is on. */
 export function defaultRanking(on: readonly Measure[]): Ranking | null {
   // `on` is in the order turned on, so its first item is the one for reps, calories or distance.

@@ -1,6 +1,8 @@
 import {
   defaultRanking,
+  keepTyped,
   measuresOn,
+  rememberedMeasures,
   toggleMeasure,
   toSave,
   typeTime,
@@ -34,6 +36,22 @@ test('Reps is on while Weight is, and goes off with it unless turned on by hand'
 test("a known exercise's ranked measure is on", () => {
   expect(measuresOn([], 'calories')).toEqual(['calories']);
   expect(measuresOn(['time'], 'weight')).toEqual(['time', 'weight', 'reps']);
+});
+
+test('remembered Reps counts as automatic only with Weight', () => {
+  expect(rememberedMeasures(['weight', 'time', 'reps'])).toEqual(['weight', 'time']);
+  expect(rememberedMeasures(['reps'])).toEqual(['reps']);
+});
+
+test('keeps the measures on that have a typed value', () => {
+  const typed = { ...fields, weight: ' ', time: '130', calories: '9', reps: '5' };
+  expect(keepTyped(['distance'], ['weight', 'time', 'reps'], typed)).toEqual([
+    'distance',
+    'time',
+    'reps',
+  ]);
+  // Weight brings Reps along, so typed reps add nothing.
+  expect(keepTyped(['weight'], ['reps'], typed)).toEqual(['weight']);
 });
 
 test.each<[Measure[], Measure]>([

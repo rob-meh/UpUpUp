@@ -12,3 +12,17 @@ export function cleanName(name: string): string {
 export function nameKey(name: string): string {
   return cleanName(name).normalize('NFC').toLowerCase();
 }
+
+const MOST_SUGGESTIONS = 4;
+
+/**
+ * The past names to offer for what is typed: those containing it, in the order given, leaving out
+ * the exercise already named. Nothing until something is typed.
+ */
+export function suggestNames(names: readonly string[], typed: string): string[] {
+  const wanted = nameKey(typed);
+  if (wanted === '') return [];
+  return names
+    .filter((name) => nameKey(name) !== wanted && nameKey(name).includes(wanted))
+    .slice(0, MOST_SUGGESTIONS);
+}

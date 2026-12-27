@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openAppDatabase } from '../../db/database';
@@ -11,17 +18,21 @@ import { TextField } from '../../ui/TextField';
 import { colors } from '../../ui/theme';
 import { DateField } from './DateField';
 import { parseLocalDate } from './dates';
+import { nameKey, suggestNames } from './names';
 import {
   entryDate,
+  keepTyped,
   MEASURES,
   measuresOn,
+  rememberedMeasures,
   repsText,
   toggleMeasure,
   toSave,
   typeTime,
 } from './newPrForm';
 import type { Measure } from './ranking';
-import { findExercise, saveEntry } from './store';
+import { Suggestions } from './Suggestions';
+import { loadExercises, saveEntry } from './store';
 import { useToday } from './useToday';
 import { formatTimeDigits, type DistanceUnit } from './values';
 
@@ -36,13 +47,15 @@ const UNITS: readonly DistanceUnit[] = ['m', 'km', 'mi'];
 // What VoiceOver reads for a unit chip.
 const UNIT_NAMES: Record<DistanceUnit, string> = { m: 'meters', km: 'kilometers', mi: 'miles' };
 
-/** The ranking of the exercise with this name, or null if the name is new. */
-const rankingOf = (name: string) => findExercise(openAppDatabase(), name)?.ranking ?? null;
-
 export function NewPrScreen() {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
+  const [nameFocused, setNameFocused] = useState(false);
+  // The chips tapped on for a new name, and for the known exercise that is named.
   const [chosen, setChosen] = useState<Measure[]>(['weight']);
+  const [knownChosen, setKnownChosen] = useState<Measure[]>([]);
+  // Read once: nothing else saves while the form is open.
+  const [exercises] = useState(() => loadExercises(openAppDatabase()));
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState<string | null>(null);
   const [time, setTime] = useState('');
@@ -57,9 +70,15 @@ export function NewPrScreen() {
   // A second tap, on Save or Cancel, can land before the screen has closed.
   const closed = useRef(false);
 
+  /** The exercise with this name, ignoring case and extra spaces, or undefined if it is new. */
+  const exerciseNamed = (typed: string) =>
+    exercises.find((exercise) => nameKey(exercise.name) === nameKey(typed));
+
+  const known = exerciseNamed(name);
+  const active = known ? knownChosen : chosen;
   const fields = {
     name,
-    chosen,
+    chosen: active,
     weight,
     reps,
     time,
@@ -70,8 +89,8 @@ export function NewPrScreen() {
     notes,
   };
   // A known exercise's ranked measure is locked on for as long as its name is typed.
-  const known = useMemo(() => rankingOf(name), [name]);
-  const on = measuresOn(chosen, known?.measure ?? null);
+  const ranking = known?.ranking ?? null;
+  const on = measuresOn(active, ranking?.measure ?? null);
   const shownReps = repsText(reps, on);
   const shownTime = formatTimeDigits(time);
   const today = useToday();
@@ -83,18 +102,26 @@ export function NewPrScreen() {
     scroll.current?.scrollToEnd();
   }
 
+  // Typed and tapped names both come through here.
+  function changeName(next: string) {
+    setName(next);
+    const match = exerciseNamed(next);
+    if (match?.id === known?.id) return;
+    if (match) setKnownChosen(keepTyped(rememberedMeasures(match.lastMeasures), on, fields));
+    else setChosen(keepTyped(chosen, on, fields));
+  }
+
+  function pick(suggestion: string) {
+    changeName(suggestion);
+    Keyboard.dismiss();
+  }
+
   function toggle(measure: Measure) {
-    setChosen((before) => toggleMeasure(before, measure));
+    const setActive = known ? setKnownChosen : setChosen;
+    setActive((before) => toggleMeasure(before, measure));
     // A Reps field left blank is as good as untouched, so Weight fills it in again. Its blur
     // may not have happened: a chip tap leaves the keyboard open.
     setReps((typed) => typed || null);
-  }
-
-  // Typing in a locked field makes its measure the user's own choice, so the field and what was
-  // typed stay if the name changes and the lock goes.
-  function keep(measure: Measure) {
-    if (measure !== known?.measure) return;
-    setChosen((before) => (before.includes(measure) ? before : [...before, measure]));
   }
 
   // So that typing replaces the number. `selectTextOnFocus` doesn't work for a tap on iOS, and
@@ -104,8 +131,7 @@ export function NewPrScreen() {
   }
 
   function save() {
-    // Built again here, so the ranking is read from the database as Save is tapped.
-    const toStore = toSave(fields, rankingOf(name), now);
+    const toStore = toSave(fields, ranking, now);
     if (!toStore || closed.current) return;
     saveEntry(openAppDatabase(), toStore);
     closed.current = true;
@@ -136,14 +162,27 @@ export function NewPrScreen() {
           // Otherwise a tap on a chip only closes the keyboard.
           keyboardShouldPersistTaps="handled"
         >
-          <TextField
-            label="Exercise"
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="words"
-            autoCorrect={false}
-            returnKeyType="done"
-          />
+          <View>
+            <TextField
+              label="Exercise"
+              value={name}
+              onChangeText={changeName}
+              onFocus={() => setNameFocused(true)}
+              onBlur={() => setNameFocused(false)}
+              autoCapitalize="words"
+              autoCorrect={false}
+              returnKeyType="done"
+            />
+            {nameFocused && (
+              <Suggestions
+                names={suggestNames(
+                  exercises.map((exercise) => exercise.name),
+                  name,
+                )}
+                onPick={pick}
+              />
+            )}
+          </View>
           <View style={styles.chips}>
             {MEASURES.map((measure) => (
               <Chip
@@ -151,7 +190,7 @@ export function NewPrScreen() {
                 label={LABELS[measure]}
                 selected={on.includes(measure)}
                 disabled={
-                  measure === known?.measure || (measure === 'reps' && on.includes('weight'))
+                  measure === ranking?.measure || (measure === 'reps' && on.includes('weight'))
                 }
                 onPress={() => toggle(measure)}
               />
@@ -163,10 +202,7 @@ export function NewPrScreen() {
                 <TextField
                   label="Weight (lb)"
                   value={weight}
-                  onChangeText={(text) => {
-                    setWeight(text);
-                    keep('weight');
-                  }}
+                  onChangeText={setWeight}
                   keyboardType="decimal-pad"
                   maxLength={6}
                 />
@@ -178,10 +214,7 @@ export function NewPrScreen() {
                   label="Reps"
                   ref={repsInput}
                   value={shownReps}
-                  onChangeText={(text) => {
-                    setReps(text);
-                    keep('reps');
-                  }}
+                  onChangeText={setReps}
                   onFocus={selectReps}
                   // Reps are never blank while Weight is on (SPEC.md 4.3).
                   onBlur={() => setReps((typed) => typed || null)}
@@ -195,10 +228,7 @@ export function NewPrScreen() {
                 <TextField
                   label="Time"
                   value={shownTime}
-                  onChangeText={(text) => {
-                    setTime(typeTime(time, text));
-                    keep('time');
-                  }}
+                  onChangeText={(text) => setTime(typeTime(time, text))}
                   // Digits fill in from the right, so the cursor stays at the end.
                   selection={{ start: shownTime.length, end: shownTime.length }}
                   keyboardType="number-pad"
@@ -210,10 +240,7 @@ export function NewPrScreen() {
                 <TextField
                   label="Calories"
                   value={calories}
-                  onChangeText={(text) => {
-                    setCalories(text);
-                    keep('calories');
-                  }}
+                  onChangeText={setCalories}
                   keyboardType="number-pad"
                   maxLength={5}
                 />
@@ -224,10 +251,7 @@ export function NewPrScreen() {
                 <TextField
                   label="Distance"
                   value={distance}
-                  onChangeText={(text) => {
-                    setDistance(text);
-                    keep('distance');
-                  }}
+                  onChangeText={setDistance}
                   keyboardType="decimal-pad"
                   maxLength={8}
                 />
@@ -269,7 +293,7 @@ export function NewPrScreen() {
         </ScrollView>
         {/* The bottom padding keeps Save clear of the home indicator. */}
         <View style={{ paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
-          <MainButton label="Save" onPress={save} disabled={!toSave(fields, known, now)} />
+          <MainButton label="Save" onPress={save} disabled={!toSave(fields, ranking, now)} />
         </View>
       </Screen>
     </KeyboardAvoidingView>
