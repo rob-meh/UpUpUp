@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
+import { Alert, type AlertButton } from 'react-native';
+
 import { openAppDatabase } from '../../db/database';
 import { saveEntry, type NewEntry, type Save } from './store';
 
@@ -43,6 +45,20 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date(2026, 2, 10, 12));
 });
+
+afterEach(() => jest.restoreAllMocks());
+
+/** Watches the iPhone's confirmation, which tests can't show or tap. */
+function watchAlert() {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const choose = async (text: string) => {
+    const buttons: AlertButton[] = alert.mock.lastCall?.[2] ?? [];
+    const chosen = buttons.find((one) => one.text === text);
+    expect(chosen).toBeDefined();
+    await act(() => chosen?.onPress?.());
+  };
+  return { alert, choose };
+}
 
 /** Opens Bench Press, whose older entry has no calories, and taps that entry. */
 async function openEdit(entry: Partial<NewEntry> = {}) {
@@ -187,4 +203,80 @@ test('New PR followed at once by a history row leaves the New PR form open', asy
 
   expect(app.getPathname()).toBe('/new-pr');
   expect(screen.getByRole('header', { name: 'New PR' })).toBeOnTheScreen();
+});
+
+test('New PR has no Delete button', async () => {
+  await renderRouter('./src/app', { initialUrl: '/new-pr' });
+
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+});
+
+test('Delete asks first, and Cancel changes nothing', async () => {
+  const { app } = await openEdit();
+  const { alert, choose } = watchAlert();
+  const before = rows();
+  const remembered = exercises();
+
+  await tap('Delete');
+
+  expect(alert).toHaveBeenCalledWith(
+    'Delete this entry?',
+    "This can't be undone.",
+    expect.any(Array),
+  );
+  expect(rows()).toEqual(before);
+  await choose('Cancel');
+
+  expect(app.getPathname()).toBe('/new-pr');
+  expect(rows()).toEqual(before);
+  expect(exercises()).toEqual(remembered);
+});
+
+test('confirming Delete removes that entry and updates the bests', async () => {
+  const { app, exerciseId, entryId } = await openEdit();
+  const { choose } = watchAlert();
+  const before = rows() as { id: number }[];
+  const remembered = exercises();
+
+  await tap('Delete');
+  await choose('Delete');
+  // A second press must not delete again, or fail.
+  await choose('Delete');
+
+  expect(app.getPathname()).toBe(`/exercise/${exerciseId}`);
+  expect(rows()).toEqual(before.filter((row) => row.id !== entryId));
+  expect(exercises()).toEqual(remembered);
+  expect(history()).toHaveLength(1);
+  expect(screen.queryByText('185 lb')).toBeNull();
+  expect(within(screen.getByTestId('best-card')).getByText('135 lb')).toBeOnTheScreen();
+});
+
+test('deleting the last entry says so, removes the exercise and returns to the list', async () => {
+  const { exerciseId } = store('Bench Press', { weight: 185, reps: 1 }, 1000);
+  store('Deadlift', { weight: 405, reps: 1 }, 2000);
+  const app = await renderRouter('./src/app');
+  await fireEvent.press(screen.getByRole('button', { name: /Bench Press/ }));
+  await fireEvent.press(history()[0]!);
+  const { alert, choose } = watchAlert();
+
+  const back = jest.spyOn(router, 'back');
+  await tap('Delete');
+
+  expect(alert).toHaveBeenCalledWith(
+    'Delete the last entry?',
+    "This is the only entry for Bench Press, so the exercise will be removed too. This can't be undone.",
+    expect.any(Array),
+  );
+  await choose('Delete');
+  await choose('Delete');
+  await act(() => jest.runOnlyPendingTimers());
+
+  // Going back would show the emptied exercise's screen on the way to the list.
+  expect(back).not.toHaveBeenCalled();
+  expect(app.getPathname()).toBe('/');
+  expect(screen.getAllByTestId('exercise-row')).toHaveLength(1);
+  expect(screen.getByText('Deadlift')).toBeOnTheScreen();
+  expect(screen.queryByText('Bench Press')).toBeNull();
+  expect(exercises()).not.toContainEqual(expect.objectContaining({ id: exerciseId }));
+  expect(rows()).toHaveLength(1);
 });

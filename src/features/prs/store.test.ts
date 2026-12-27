@@ -3,6 +3,7 @@ import { migrations } from '../../db/migrations';
 import { openTestDatabase } from '../../db/testDatabase';
 import { headline, type Measure, type Ranking } from './ranking';
 import {
+  deleteEntry,
   findExercise,
   loadExercise,
   loadExercises,
@@ -284,6 +285,64 @@ test.each<[string, number, number, Partial<NewEntry>]>([
   expect(() =>
     updateEntry(db, exerciseId + exerciseOffset, entryId + entryOffset, { ...blank, ...values }),
   ).toThrow();
+
+  expect(rows(db)).toEqual(before);
+});
+
+/** Two Back Squat entries, saved around another exercise's one. */
+function threeEntries() {
+  const db = emptyDatabase();
+  const first = saveEntry(db, squat(), 1000);
+  const other = saveEntry(db, squat({}, { name: 'Deadlift' }), 2000);
+  const second = saveEntry(db, squat({ weight: 325 }), 3000);
+  return { db, first, other, second };
+}
+
+test('delete removes only that entry', () => {
+  const { db, first, second } = threeEntries();
+  const before = rows(db);
+
+  deleteEntry(db, first.exerciseId, second.entryId);
+
+  expect(rows(db)).toEqual({
+    exercises: before.exercises,
+    entries: before.entries.filter((row) => (row as { id: number }).id !== second.entryId),
+  });
+});
+
+test('deleting the last entry removes its exercise and nothing else', () => {
+  const { db, first, other } = threeEntries();
+  const before = rows(db);
+
+  deleteEntry(db, other.exerciseId, other.entryId);
+
+  expect(rows(db)).toEqual({
+    exercises: before.exercises.filter((row) => (row as { id: number }).id === first.exerciseId),
+    entries: before.entries.filter((row) => (row as { id: number }).id !== other.entryId),
+  });
+});
+
+test.each([
+  ['an unknown entry', 0, 99],
+  ["another exercise's entry", 1, 0],
+])('refuses to delete %s', (_, exerciseOffset, entryOffset) => {
+  const { db, first } = threeEntries();
+  const before = rows(db);
+
+  expect(() =>
+    deleteEntry(db, first.exerciseId + exerciseOffset, first.entryId + entryOffset),
+  ).toThrow();
+
+  expect(rows(db)).toEqual(before);
+});
+
+test('a delete that fails part way keeps the entry', () => {
+  const { db, other } = threeEntries();
+  db.execSync(`CREATE TRIGGER keep BEFORE DELETE ON exercises
+    BEGIN SELECT RAISE(ABORT, 'no'); END`);
+  const before = rows(db);
+
+  expect(() => deleteEntry(db, other.exerciseId, other.entryId)).toThrow();
 
   expect(rows(db)).toEqual(before);
 });

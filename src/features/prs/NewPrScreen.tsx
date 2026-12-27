@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import {
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   ScrollView,
@@ -12,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openAppDatabase } from '../../db/database';
-import { LinkButton, MainButton } from '../../ui/Button';
+import { LinkButton, MainButton, SecondaryButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
@@ -38,7 +39,7 @@ import {
 import { RankedBy } from './RankedBy';
 import type { Measure, Ranking } from './ranking';
 import { Suggestions } from './Suggestions';
-import { loadExercises, saveEntry, updateEntry } from './store';
+import { deleteEntry, loadExercises, saveEntry, updateEntry } from './store';
 import { useToday } from './useToday';
 import { formatTimeDigits, type DistanceUnit } from './values';
 
@@ -86,7 +87,7 @@ export function NewPrScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const notesFocused = useRef(false);
   const repsInput = useRef<ComponentRef<typeof TextInput>>(null);
-  // A second tap, on Save or Cancel, can land before the screen has closed.
+  // A second tap, on Save, Cancel or Delete, can land before the screen has closed.
   const closed = useRef(false);
 
   /** The exercise with this name, ignoring case and extra spaces, or undefined if it is new. */
@@ -126,7 +127,8 @@ export function NewPrScreen() {
     }, [missing]),
   );
 
-  // The calendar and Notes are the last things in the form, so the end shows either.
+  // The calendar and Notes are at the end of the form, or just above Delete when editing, so
+  // scrolling there shows either.
   function scrollToEnd() {
     scroll.current?.scrollToEnd();
   }
@@ -186,6 +188,33 @@ export function NewPrScreen() {
     if (closed.current) return;
     closed.current = true;
     router.back();
+  }
+
+  function confirmDelete() {
+    if (!start || !editing || closed.current) return;
+    const last = start.entries.length === 1;
+    Keyboard.dismiss();
+    Alert.alert(
+      last ? 'Delete the last entry?' : 'Delete this entry?',
+      last
+        ? `This is the only entry for ${start.name}, so the exercise will be removed too. This can't be undone.`
+        : "This can't be undone.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            if (closed.current) return;
+            deleteEntry(openAppDatabase(), start.id, editing.id);
+            closed.current = true;
+            // With the exercise gone, so is its screen: close that too.
+            if (last) router.dismissTo('/');
+            else router.back();
+          },
+        },
+      ],
+    );
   }
 
   if (missing) return null;
@@ -353,6 +382,8 @@ export function NewPrScreen() {
             }}
             returnKeyType="done"
           />
+          {/* Not an orange key: it isn't the form's main action. */}
+          {editing && <SecondaryButton label="Delete" onPress={confirmDelete} />}
         </ScrollView>
         {/* The bottom padding keeps Save clear of the home indicator. */}
         <View style={{ paddingTop: 8, paddingBottom: insets.bottom + 8 }}>

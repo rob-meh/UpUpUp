@@ -158,6 +158,30 @@ export function updateEntry(
   });
 }
 
+/**
+ * Deletes one of the exercise's entries, and the exercise too if that was its last one. It all
+ * happens or none of it does. Throws if the entry isn't the exercise's.
+ */
+export function deleteEntry(db: Database, exerciseId: number, entryId: number): void {
+  db.withTransactionSync(() => {
+    const existing = db.getFirstSync(
+      'SELECT id FROM entries WHERE id = ? AND exercise_id = ?',
+      entryId,
+      exerciseId,
+    );
+    if (!existing) throw new Error('The exercise has no such entry');
+
+    // The entry first: the exercise can't go while an entry points to it.
+    db.runSync('DELETE FROM entries WHERE id = ? AND exercise_id = ?', entryId, exerciseId);
+    db.runSync(
+      `DELETE FROM exercises WHERE id = ?
+        AND NOT EXISTS (SELECT 1 FROM entries WHERE exercise_id = ?)`,
+      exerciseId,
+      exerciseId,
+    );
+  });
+}
+
 function toExercise(row: ExerciseRow, entries: readonly EntryRow[]): Exercise {
   return {
     id: row.id,
