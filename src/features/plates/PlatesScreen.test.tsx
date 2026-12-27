@@ -1,5 +1,7 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import Storage from 'expo-sqlite/kv-store';
 
+import { colors } from '../../ui/theme';
 import { PLATES, type Plate } from './plateMath';
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -17,6 +19,19 @@ const tapFast = (name: string, times: number) => {
 };
 
 const open = () => renderRouter('./src/app', { initialUrl: '/plates' });
+const chooseBar = (bar: 45 | 35) => fireEvent.press(button(`${bar} bar`));
+
+function expectSelected(bar: 45 | 35) {
+  const other = bar === 45 ? 35 : 45;
+  expect(button(`${bar} bar`)).toBeSelected();
+  expect(button(`${bar} bar`)).toHaveStyle({ backgroundColor: colors.accent });
+  expect(button(`${other} bar`)).not.toBeSelected();
+  expect(button(`${other} bar`)).not.toHaveStyle({ backgroundColor: colors.accent });
+}
+
+// The saved bar must not carry over to the next test.
+beforeEach(() => Storage.clearSync());
+afterEach(() => jest.restoreAllMocks());
 
 test('starts at the empty 45 lb bar with a card for each plate', async () => {
   await open();
@@ -99,4 +114,60 @@ test('Clear returns to the empty bar', async () => {
   for (const plate of PLATES) {
     expect(card(plate).getByText('0 per side')).toBeOnTheScreen();
   }
+});
+
+test('switching bars keeps the plates and updates the total', async () => {
+  await open();
+  expectSelected(45);
+  await add(45);
+  await add(45);
+
+  await chooseBar(35);
+
+  expectSelected(35);
+  expect(total()).toHaveTextContent('215 lb');
+  expect(card(45).getByText('2 per side')).toBeOnTheScreen();
+
+  await chooseBar(45);
+
+  expectSelected(45);
+  expect(total()).toHaveTextContent('225 lb');
+});
+
+test('Clear keeps the chosen bar', async () => {
+  await open();
+  await chooseBar(35);
+  await add(10);
+
+  await fireEvent.press(button('Clear'));
+
+  expect(total()).toHaveTextContent('35 lb');
+  expectSelected(35);
+});
+
+test('the bar is remembered when the screen is opened again, the plates are not', async () => {
+  const app = await open();
+  await chooseBar(35);
+  await add(45);
+
+  await app.unmount();
+  await open();
+
+  expectSelected(35);
+  expect(total()).toHaveTextContent('35 lb');
+  for (const plate of PLATES) {
+    expect(card(plate).getByText('0 per side')).toBeOnTheScreen();
+  }
+});
+
+test('the bar still changes when it cannot be saved', async () => {
+  jest.spyOn(Storage, 'setItemSync').mockImplementation(() => {
+    throw new Error('storage is broken');
+  });
+  await open();
+
+  await chooseBar(35);
+
+  expectSelected(35);
+  expect(total()).toHaveTextContent('35 lb');
 });

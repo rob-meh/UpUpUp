@@ -55,5 +55,12 @@ export const sizes = {
     name: { fontSize: 19, fontWeight: '800' },
     count: { fontSize: 12 },
     clearHeight: 48,
+    bar: {
+      height: 48,
+      width: 72,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      label: { fontSize: 14, fontWeight: '700' },
+    },
   },
 } as const;
