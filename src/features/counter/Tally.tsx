@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type Dispatch, type SetStateAction, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MainButton, SecondaryButton } from '../../ui/Button';
@@ -6,20 +6,17 @@ import { Chip } from '../../ui/Chip';
 import { ResetButton } from '../../ui/ResetButton';
 import { colors, sizes } from '../../ui/theme';
 import { CustomStepField } from './CustomStepField';
-import { addStep, parseStep, reset, selectStep, STEPS, undo } from './tallyLogic';
+import { addStep, parseStep, reset, selectStep, STEPS, type TallyState, undo } from './tallyLogic';
 import { loadTally, saveTally } from './tallyStorage';
 
-export function Tally() {
+/**
+ * The saved tally. The screen holds it, not `Tally`, so that a tap just before switching to Grid
+ * is still counted and saved after `Tally` is gone.
+ */
+export function useTally() {
   // What was saved when the screen opened.
   const [loaded] = useState(loadTally);
   const [tally, setTally] = useState(loaded);
-  // The step from before the custom field opened. Null while it is closed.
-  const [stepBefore, setStepBefore] = useState<number | null>(null);
-  const editing = stepBefore !== null;
-  const isPreset = STEPS.some((step) => step === tally.step);
-
-  // Typing has already set the step, so closing the field is all there is to do.
-  const closeField = () => setStepBefore(null);
 
   // A tap is saved before the new count shows, so closing the app right away can't lose it. It is
   // one small write. Opening the screen writes nothing: if the saved tally couldn't be read, it is
@@ -27,6 +24,20 @@ export function Tally() {
   useEffect(() => {
     if (tally !== loaded) saveTally(tally);
   }, [tally, loaded]);
+
+  return [tally, setTally] as const;
+}
+
+type Props = { tally: TallyState; setTally: Dispatch<SetStateAction<TallyState>> };
+
+export function Tally({ tally, setTally }: Props) {
+  // The step from before the custom field opened. Null while it is closed.
+  const [stepBefore, setStepBefore] = useState<number | null>(null);
+  const editing = stepBefore !== null;
+  const isPreset = STEPS.some((step) => step === tally.step);
+
+  // Typing has already set the step, so closing the field is all there is to do.
+  const closeField = () => setStepBefore(null);
 
   return (
     <View style={styles.tally}>

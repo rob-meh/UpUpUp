@@ -162,6 +162,14 @@ test('the main button works when the phone cannot vibrate', async () => {
   expect(onPress).toHaveBeenCalledTimes(1);
 });
 
+test('the compact button is low, and its label does not scale', async () => {
+  await render(<MainButton label="Save" onPress={jest.fn()} compact />);
+
+  expect(button()).toHaveStyle({ height: sizes.compactButton.height });
+  expect(face()).toHaveStyle({ paddingVertical: 0 });
+  expect(screen.getByText('Save')).toHaveProp('allowFontScaling', false);
+});
+
 test('tapping the secondary button calls onPress without vibrating', async () => {
   const onPress = jest.fn();
   await render(<SecondaryButton label="Save" onPress={onPress} />);

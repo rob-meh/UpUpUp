@@ -64,6 +64,34 @@ export const sizes = {
   stepChip: { height: 48, borderRadius: 24, gap: 8, paddingHorizontal: 0 },
   tally: { countFontSize: 140, countFontWeight: '800', gap: 14, bottomPadding: 14 },
   actionRow: { gap: 12 },
+  // A smaller main button, as high as the keys beside it: Grid's Next.
+  compactButton: { height: 52, fontSize: 22, fontWeight: '800' },
+  // The Tally/Grid switch.
+  modeSwitch: {
+    height: 44,
+    padding: 4,
+    borderRadius: 14,
+    partRadius: 11,
+    marginTop: 14, // under the title
+    marginBottom: 8,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  // Heights are fixed, not minimums: Grid's text doesn't scale, so that it fits a small iPhone.
+  grid: {
+    gap: 8, // between the header, rounds, totals and keypad
+    columnGap: 6,
+    roundWidth: 44,
+    totalWidth: 60,
+    headerHeight: 44,
+    underline: 2,
+    name: { fontSize: 17, fontWeight: '800' },
+    label: { fontSize: 14 }, // Rnd, Total and the round numbers
+    cell: { height: 48, borderRadius: 10, borderWidth: 2, fontSize: 22, fontWeight: '800' },
+    total: { fontSize: 20, fontWeight: '800' },
+    totalsPadding: 8,
+    key: { height: 52, borderRadius: 14, gap: 8, fontSize: 22, fontWeight: '800' },
+  },
   reset: { confirmMs: 3000 }, // SPEC.md section 5
   tabLabel: { height: 48, fontSize: 15, fontWeight: '700' },
   link: { height: 44, fontSize: 17 }, // Back and Cancel
