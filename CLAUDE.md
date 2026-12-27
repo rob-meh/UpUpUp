@@ -16,28 +16,46 @@ Rob does everything from a phone: no Mac, no Xcode, no local terminal. Never giv
 
 ## Working in small increments
 - **Never build the whole app, or a whole feature, in one go**
-- One issue per developer agent. Rob says which issues to start; independent ones can run at the same time
+- One issue per developer agent. Rob says which features or issues to start; independent features can run at the same time
 - Each issue is one small, testable change with its own acceptance criteria. If it covers more than one behaviour or screen, split it first
 - Follow the workflow below for every issue
 - Stay within the issue. Log anything else you notice as a new issue
-- When an issue's workflow is finished, **stop**. Do not start another issue
+- When the feature or issue Rob started is finished, **stop**. Do not start anything else
 - If a session gets long before the work is done, record what is done and what is left on the issue, then stop
 - Each issue must make sense to a new session from the issue, SPEC.md and CLAUDE.md alone
 
+## Feature branches
+Related issues are collected on a feature branch, so Rob tries one whole feature at a time:
+
+| Branch | Issues | Starts |
+|---|---|---|
+| `feature/plates` | #8 to #11 | any time |
+| `feature/tally` | #28 to #32 | any time |
+| `feature/grid` | #34 to #39 | after Tally is in `main` |
+| `feature/prs-list` | #15 to #21 | any time |
+| `feature/prs-exercise` | #22 to #27 | after the PR list is in `main` |
+
+- Work a feature's issues one at a time, in an order that respects their `Needs` lines
+- Each issue gets its own branch from the feature branch and its own pull request **into the feature branch**
+- After the first merge, open a draft pull request from the feature branch into `main`. Keep its description up to date: a `Closes #N` line for every finished issue, and what to try on the phone, step by step. Its preview is what Rob tries. Mark it ready when the feature is finished
+- When something is merged into `main`, merge `main` into every open feature branch and run the checks
+- An issue that belongs to no feature, such as a fix or a workflow change, gets a pull request straight into `main`
+
 ## Workflow for each issue
 The main session runs these agents:
-1. A planning agent writes a short plan
-2. A second agent reviews the plan. The planner revises it until the reviewer approves
-3. A developer agent builds it and opens the pull request
+1. A developer agent writes a short plan
+2. A second agent reviews the plan. The developer revises it until the reviewer approves
+3. The developer builds it and opens the pull request
 4. A new agent on the Opus model reviews the pull request and posts its comments on it
-5. The developer agent fixes what the comments raise
-6. Rob tries it on the phone and merges
+5. The developer fixes what the comments raise
+6. The reviewer checks the fixes and comments that it approves. All agents share one GitHub account, so approval is a comment
+7. In a feature: once the reviewer has approved and the checks pass, the developer squash merges into the feature branch. Into `main`: Rob tries it and merges
 
 Rob doesn't approve plans. Still ask Rob about gaps or conflicts in SPEC.md, new dependencies, and anything that needs Rob's accounts or settings.
 
 ## Git and pull requests
 - One branch and one pull request per issue. Put `Closes #N` in the description
-- Rob reviews and merges every pull request. **Never merge, and never push to `main`**
+- Agents merge only into feature branches. Rob reviews and merges every pull request into `main`. **Never merge into `main`, and never push to it**
 - Say in the pull request what to try on the phone, step by step
 - New issues go in the "v1" milestone, with context, acceptance criteria and out of scope
 
