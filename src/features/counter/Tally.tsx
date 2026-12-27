@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { MainButton } from '../../ui/Button';
+import { MainButton, SecondaryButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
+import { ResetButton } from '../../ui/ResetButton';
 import { colors, sizes } from '../../ui/theme';
-import { addStep, createTally, selectStep, STEPS } from './tallyLogic';
+import { addStep, createTally, reset, selectStep, STEPS, undo } from './tallyLogic';
 
 export function Tally() {
   const [tally, setTally] = useState(createTally);
@@ -42,6 +43,12 @@ export function Tally() {
         onPress={() => setTally(addStep)}
         big
       />
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <SecondaryButton label="Undo" onPress={() => setTally(undo)} heavy />
+        </View>
+        <ResetButton onReset={() => setTally(reset)} />
+      </View>
     </View>
   );
 }
@@ -63,4 +70,6 @@ const styles = StyleSheet.create({
     minHeight: sizes.stepChip.height,
     borderRadius: sizes.stepChip.borderRadius,
   },
+  actions: { flexDirection: 'row', gap: sizes.actionRow.gap },
+  action: { flex: 1 },
 });

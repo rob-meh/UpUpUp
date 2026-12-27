@@ -17,8 +17,13 @@ export function MainButton({ label, onPress, disabled = false, big }: Props & { 
   return <Button label={label} onPress={handlePress} disabled={disabled} big={big} main />;
 }
 
-export function SecondaryButton({ label, onPress, disabled = false }: Props) {
-  return <Button label={label} onPress={onPress} disabled={disabled} />;
+export function SecondaryButton({
+  label,
+  onPress,
+  disabled = false,
+  heavy,
+}: Props & { heavy?: boolean }) {
+  return <Button label={label} onPress={onPress} disabled={disabled} heavy={heavy} />;
 }
 
 function Button({
@@ -27,7 +32,8 @@ function Button({
   disabled,
   main,
   big,
-}: Props & { main?: boolean; big?: boolean }) {
+  heavy,
+}: Props & { main?: boolean; big?: boolean; heavy?: boolean }) {
   return (
     // Pressable is React Native's bare touchable: it has no look of its own.
     <Pressable
@@ -50,6 +56,7 @@ function Button({
           styles.label,
           main ? styles.mainLabel : styles.secondaryLabel,
           big && styles.bigLabel,
+          heavy && styles.heavyLabel,
         ]}
       >
         {label}
@@ -69,6 +76,7 @@ const styles = StyleSheet.create({
   },
   big: { minHeight: sizes.bigButton.height },
   bigLabel: { fontSize: sizes.bigButton.fontSize, fontWeight: sizes.bigButton.fontWeight },
+  heavyLabel: { fontWeight: sizes.mainButton.heavyFontWeight },
   main: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.surface },
   disabled: { opacity: sizes.disabledOpacity },
