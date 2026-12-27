@@ -27,7 +27,10 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={theme}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* Covers the tabs and can't be swiped away, so typing isn't lost by accident. */}
+        <Stack.Screen name="new-pr" options={{ presentation: 'fullScreenModal' }} />
+      </Stack>
       <StatusBar style="light" />
     </ThemeProvider>
   );

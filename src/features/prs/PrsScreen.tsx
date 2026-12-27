@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
@@ -19,8 +19,8 @@ export function PrsScreen() {
   return (
     <Screen title="PRs">
       <View style={styles.newPr}>
-        {/* Does nothing until the form exists (#17). */}
-        <MainButton label="+ New PR" onPress={() => {}} />
+        {/* `navigate`, not `push`: a double tap must not open two forms. */}
+        <MainButton label="+ New PR" onPress={() => router.navigate('/new-pr')} />
       </View>
       {/* React Native's scrolling list: it only draws the rows near the screen. */}
       <FlatList
