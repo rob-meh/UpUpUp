@@ -340,3 +340,133 @@ test('Reset scrolls the rounds back to the top', async () => {
 
   expect(lastScroll()).toEqual(scrolledTo(0));
 });
+
+const nameButton = (column: number) => button(new RegExp(`^Column ${column} name, `));
+const nameField = (column: number) => screen.getByLabelText(`Column ${column} name`);
+const noNameField = () => expect(screen.queryByLabelText(/^Column \d name$/)).not.toBeOnTheScreen();
+const editName = (column: number) => touch(nameButton(column));
+const typeName = (column: number, text: string) => fireEvent.changeText(nameField(column), text);
+const done = (column: number) => fireEvent(nameField(column), 'submitEditing');
+// A finger landing somewhere, without the press that may follow.
+async function touchStart(target: ReturnType<typeof button>) {
+  let stopped = false;
+  const event = {
+    stopPropagation() {
+      stopped = true;
+    },
+  };
+  await act(() => {
+    for (let node: typeof target | null = target; node && !stopped; node = node.parent) {
+      node.props.onTouchStart?.(event);
+    }
+  });
+}
+
+test('a tapped name is edited, and saved trimmed', async () => {
+  await open();
+
+  await editName(1);
+  expect(nameField(1).props.placeholder).toBe('Ex 1');
+  // Without it, the keyboard would need a second tap.
+  expect(nameField(1).props.autoFocus).toBe(true);
+  await typeName(1, ' WB ');
+  await done(1);
+
+  noNameField();
+  const shown = screen.getByText('WB', { normalizer: (text) => text });
+  expect(shown).toHaveStyle({ color: colors.text });
+  // One line, so that a long name is cut off.
+  expect(shown.props.numberOfLines).toBe(1);
+  expect(button('Round 1, WB, blank')).toBeOnTheScreen();
+  await editName(1);
+  expect(nameField(1).props.value).toBe('WB');
+});
+
+test.each(['', '   '])('a name left as %j shows the hint again', async (text) => {
+  await open();
+  await editName(2);
+  await typeName(2, 'HPC');
+  await done(2);
+
+  await editName(2);
+  await typeName(2, text);
+  await fireEvent(nameField(2), 'blur');
+
+  noNameField();
+  expect(screen.getByText('Ex 2')).toHaveStyle({ color: colors.mutedText });
+  expectCell(1, 2, 'blank');
+  await editName(2);
+  expect(nameField(2).props.value).toBe('');
+});
+
+test('a touch elsewhere closes the name, and a touch in the field does not', async () => {
+  await open();
+  await editName(1);
+  await typeName(1, 'WB ');
+
+  await touchStart(nameField(1));
+  expect(nameField(1)).toBeOnTheScreen();
+
+  await touch(button('Round 1, WB, blank'));
+  noNameField();
+  expect(nameButton(1)).toHaveAccessibleName('Column 1 name, WB');
+  await editName(1);
+  expect(nameField(1).props.value).toBe('WB');
+});
+
+test('one tap on a cell closes the name and selects the cell', async () => {
+  await open();
+  await editName(1);
+
+  await touch(cell(1, 2));
+  await press('8');
+
+  noNameField();
+  expectCell(1, 2, '8');
+  expect(rounds().props.keyboardShouldPersistTaps).toBe('handled');
+});
+
+test('going from one name to another leaves the second being edited', async () => {
+  await open();
+  await editName(1);
+  await typeName(1, 'WB');
+  const lateBlur = nameField(1).props.onBlur;
+
+  await editName(2);
+  await act(() => lateBlur());
+
+  expect(nameField(2)).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Column 1 name')).not.toBeOnTheScreen();
+  expect(nameButton(1)).toHaveAccessibleName('Column 1 name, WB');
+});
+
+test('a name is kept and trimmed after switching to Tally and back', async () => {
+  await open();
+  await editName(1);
+  await typeName(1, 'WB ');
+
+  await touch(button('Tally'));
+  await touch(button('Grid'));
+
+  noNameField();
+  await editName(1);
+  expect(nameField(1).props.value).toBe('WB');
+});
+
+test('Reset keeps the names, and tapping a name cancels it', async () => {
+  await open();
+  await editName(1);
+  await typeName(1, 'WB');
+  await done(1);
+  await press('5');
+
+  await touch(button('Reset'));
+  await editName(2);
+  expect(button('Reset')).toBeOnTheScreen();
+  await done(2);
+  await touch(button('Reset'));
+  await touch(button('Tap to confirm'));
+
+  expect(nameButton(1)).toHaveAccessibleName('Column 1 name, WB');
+  expect(button('Round 1, WB, blank')).toBeOnTheScreen();
+});

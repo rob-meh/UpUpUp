@@ -4,6 +4,7 @@ import {
   backspace,
   columnTotal,
   createGrid,
+  displayName,
   Digit,
   grandTotal,
   Grid,
@@ -242,4 +243,10 @@ describe('reset', () => {
       replaceOnDigit: true,
     });
   });
+});
+
+test('a blank or spaces-only name is shown as the hint text', () => {
+  expect(displayName('', 0)).toBe('Ex 1');
+  expect(displayName('   ', 1)).toBe('Ex 2');
+  expect(displayName(' WB ', 0)).toBe('WB');
 });

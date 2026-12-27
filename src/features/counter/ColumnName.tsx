@@ -1,0 +1,80 @@
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { colors, sizes } from '../../ui/theme';
+import { displayName } from './gridLogic';
+
+type Props = {
+  column: number;
+  name: string;
+  editing: boolean;
+  onEdit: () => void;
+  onChangeName: (name: string) => void;
+  onFinish: () => void;
+};
+
+/** A column's name. A tap turns it into a text field, which uses the phone's keyboard. */
+export function ColumnName({ column, name, editing, onEdit, onChangeName, onFinish }: Props) {
+  const label = `Column ${column + 1} name`;
+  const hint = `Ex ${column + 1}`;
+
+  return (
+    <View style={styles.header}>
+      {editing ? (
+        // Keeps a touch on the field from reaching the Screen, which would close it.
+        <View onTouchStart={(event) => event.stopPropagation()}>
+          <TextInput
+            accessibilityLabel={label}
+            value={name}
+            placeholder={hint}
+            placeholderTextColor={colors.mutedText}
+            selectionColor={colors.accent}
+            keyboardAppearance="dark"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            spellCheck={false}
+            allowFontScaling={false}
+            autoFocus
+            returnKeyType="done"
+            onChangeText={onChangeName}
+            onSubmitEditing={onFinish}
+            onBlur={onFinish}
+            style={[styles.fill, styles.name, styles.input]}
+          />
+        </View>
+      ) : (
+        // A Text, not a field that is always there, so that a long name ends in "…".
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${displayName(name, column)}`}
+          onPress={onEdit}
+          style={[styles.fill, styles.button]}
+        >
+          <Text
+            numberOfLines={1}
+            allowFontScaling={false}
+            style={[styles.name, !name.trim() && styles.hint]}
+          >
+            {displayName(name, column)}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const { grid: size } = sizes;
+
+const styles = StyleSheet.create({
+  header: {
+    flex: 1,
+    height: size.headerHeight,
+    borderBottomWidth: size.underline,
+    borderBottomColor: colors.border,
+  },
+  // The full header height, over the underline too, to be big enough to tap.
+  fill: { height: size.headerHeight },
+  button: { justifyContent: 'center' },
+  name: { ...size.name, color: colors.text, textAlign: 'center' },
+  input: { padding: 0 },
+  hint: { color: colors.mutedText },
+});

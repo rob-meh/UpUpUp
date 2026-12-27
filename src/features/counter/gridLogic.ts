@@ -119,6 +119,11 @@ export function renameColumn(grid: Grid, column: number, name: string): Grid {
   return { ...grid, columns: grid.columns.map((old, c) => (c === column ? name : old)) };
 }
 
+/** What a column is called: its name, or the grey hint's text if that is blank. */
+export function displayName(name: string, column: number): string {
+  return name.trim() || `Ex ${column + 1}`;
+}
+
 function sum(cells: Cell[]): number {
   return cells.reduce<number>((total, cell) => total + (cell ?? 0), 0);
 }
