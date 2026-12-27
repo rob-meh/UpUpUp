@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import Storage from 'expo-sqlite/kv-store';
-import { Dimensions, StyleSheet, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet, type ViewStyle } from 'react-native';
 
 import { colors } from '../../ui/theme';
 import { PLATES, type Plate } from './plateMath';
@@ -54,9 +54,20 @@ const scale = () => {
   return StyleSheet.flatten<ViewStyle>(style)?.transform;
 };
 
+// The preset's mock: it keeps its calls from one test to the next unless cleared.
+const announce = jest.mocked(AccessibilityInfo.announceForAccessibilityWithOptions);
+const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+// The pause before VoiceOver reads the message.
+const DELAY = 1000;
+const expectAnnounced = (text: string) => {
+  expect(announce.mock.calls).toEqual([[text, { queue: true }]]);
+  announce.mockClear();
+};
+
 // The saved bar must not carry over to the next test.
 beforeEach(() => {
   Storage.clearSync();
+  announce.mockClear();
   // A 390 pt iPhone.
   Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 } });
 });
@@ -418,4 +429,87 @@ test('the diagram follows a typed target and Clear', async () => {
   await fireEvent.press(button('Clear'));
 
   expect(end('right')).toEqual([]);
+});
+
+test('VoiceOver reads the message once typing pauses, not at each keystroke', async () => {
+  await open();
+
+  // "2" and "22" are below the bar, but typing goes on before the pause is over.
+  for (const text of ['2', '22', '227']) {
+    await type(text);
+    await wait(DELAY - 1);
+  }
+
+  expect(announce).not.toHaveBeenCalled();
+
+  await wait(1);
+
+  expectAnnounced('Closest below: 225 lb');
+
+  await wait(DELAY * 3);
+
+  expect(announce).not.toHaveBeenCalled();
+});
+
+test('VoiceOver reads each kind of message', async () => {
+  await open();
+
+  await type('1001');
+  await wait(DELAY);
+
+  expectAnnounced('More than the bar can hold');
+
+  await type('30');
+  await wait(DELAY);
+
+  expectAnnounced('Below the 45 lb bar');
+});
+
+test('nothing is announced when there is no message', async () => {
+  await open();
+
+  await type('2', '22', '225');
+  await wait(DELAY * 3);
+
+  expect(announce).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['Clear', () => fireEvent.press(button('Clear'))],
+  ['adding a plate', () => add(10)],
+  ['removing a plate', () => remove(45)],
+  ['erasing the target', () => type('')],
+])('%s before the pause is over cancels the announcement', async (_, change) => {
+  await open();
+  await type('227');
+  await wait(DELAY - 1);
+
+  await change();
+  await wait(DELAY * 3);
+
+  expect(announce).not.toHaveBeenCalled();
+});
+
+test('VoiceOver reads the message that a bar change brings', async () => {
+  await open();
+  await type('40');
+  await wait(DELAY);
+  announce.mockClear();
+  await type('227');
+  await chooseBar(35);
+  await wait(DELAY);
+
+  expectAnnounced('Closest below: 225 lb');
+});
+
+test('nothing is announced after leaving the tab', async () => {
+  await open();
+  await type('1001');
+  await wait(DELAY - 1);
+
+  await fireEvent.press(screen.getByRole('button', { name: /Counter/ }));
+  expect(screen).toHavePathname('/counter');
+  await wait(DELAY);
+
+  expect(announce).not.toHaveBeenCalled();
 });
