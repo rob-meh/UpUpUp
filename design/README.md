@@ -50,5 +50,6 @@ The PNGs show the intended look. They are references only: if one conflicts with
 - Exercise: the "Ranked by" line is missing
 - Grid: the mockup allows up to 4 columns. There is no limit
 - Plates: the mockup allows targets up to 1,500 lb. The limit is 1,000
+- Main buttons: the mockups show them flat. They are framed keys (SPEC.md section 3) with the same outer height
 - Reset: both modes read "Tap to confirm" (the Grid mockup's code says "Confirm?")
 - There is no mockup for "HELL YEA!", editing an entry, or changing a ranking. Follow SPEC.md and match the existing screens

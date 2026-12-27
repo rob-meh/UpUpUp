@@ -26,6 +26,10 @@ export const sizes = {
     fontSize: 18,
     fontWeight: '700',
     heavyFontWeight: '800', // Undo and Reset
+    // The orange buttons: a key in a frame (SPEC.md section 3).
+    framePadding: 6,
+    travel: 4, // how far the key drops
+    facePaddingVertical: 8,
   },
   input: {
     height: 52,
