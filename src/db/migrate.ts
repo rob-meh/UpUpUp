@@ -1,10 +1,15 @@
 // Runs the numbered migrations. It imports nothing from Expo, so tests can run it on Node's SQLite.
 
-/** The part of a database that migrations need. `expo-sqlite`'s database fits it as it is. */
+export type SqlValue = string | number | null;
+
+/** The part of a database that the app uses. `expo-sqlite`'s database fits it as it is. */
 export type Database = {
   execSync(sql: string): void;
-  getFirstSync<T>(sql: string): T | null;
-  getAllSync<T>(sql: string): T[];
+  runSync(sql: string, ...params: SqlValue[]): { lastInsertRowId: number };
+  getFirstSync<T>(sql: string, ...params: SqlValue[]): T | null;
+  getAllSync<T>(sql: string, ...params: SqlValue[]): T[];
+  /** Commits what `task` did, or rolls all of it back if it throws. */
+  withTransactionSync(task: () => void): void;
 };
 
 /**

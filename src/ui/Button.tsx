@@ -35,6 +35,15 @@ export function SecondaryButton({
   );
 }
 
+/** A text link, such as Cancel. */
+export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+      <Text style={styles.linkLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 type ButtonProps = Props & {
   main?: boolean;
   big?: boolean;
@@ -98,4 +107,12 @@ const styles = StyleSheet.create({
   },
   mainLabel: { color: colors.onAccent },
   secondaryLabel: { color: colors.text },
+  link: {
+    minHeight: sizes.link.height,
+    minWidth: sizes.minTouch,
+    // Only the text's width is tappable, not the whole line.
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  linkLabel: { fontSize: sizes.link.fontSize, color: colors.accent },
 });

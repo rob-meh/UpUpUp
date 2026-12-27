@@ -49,6 +49,17 @@ export const sizes = {
   reset: { confirmMs: 3000 }, // SPEC.md section 5
   tabLabel: { height: 48, fontSize: 15, fontWeight: '700' },
   link: { height: 44, fontSize: 17 }, // Back and Cancel
+  prRow: {
+    minHeight: 68,
+    borderRadius: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    rowGap: 10,
+    nameScoreGap: 12,
+    nameMinWidth: 100,
+    name: { fontSize: 18, fontWeight: '600' },
+    score: { fontSize: 22, fontWeight: '800' },
+  },
   plates: {
     total: { fontSize: 56, fontWeight: '800' },
     unit: { fontSize: 22 },

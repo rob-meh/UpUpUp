@@ -1,4 +1,4 @@
-// Parsing and display of weights, times and distances (SPEC.md 4.3).
+// Parsing and display of weights, counts, times and distances (SPEC.md 4.3).
 // Parsers return null for invalid input. Values are kept as plain numbers.
 
 export type DistanceUnit = 'm' | 'km' | 'mi';
@@ -15,6 +15,13 @@ function parsePositive(text: string, maxDecimals: number): number | null {
 
 export function parseWeight(text: string): number | null {
   return parsePositive(text, 1);
+}
+
+/** Reps and calories: a whole number above zero. */
+export function parseCount(text: string): number | null {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const value = Number(text);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
 export function formatWeight(pounds: number): string {
