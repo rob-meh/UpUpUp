@@ -1,4 +1,5 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import Storage from 'expo-sqlite/kv-store';
 
 import { sizes } from '../../ui/theme';
 
@@ -7,6 +8,16 @@ const button = (name: string) => screen.getByRole('button', { name });
 const chip = (step: string) => button(`Add ${step} per tap`);
 const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, tab`) });
 const count = () => screen.getByTestId('tally-count');
+
+// The saved tally lasts for the whole file, so each test starts without one.
+beforeEach(() => Storage.clearSync());
+afterEach(() => jest.restoreAllMocks());
+
+// Closes the app and opens it again. Only what was saved is left.
+async function reopen() {
+  await screen.unmount();
+  await open();
+}
 
 // fireEvent.press sends no touch, and fireEvent doesn't bubble. This does what
 // a finger does: the touch travels up from the target until something stops it,
@@ -283,4 +294,83 @@ test('tapping Custom again mid-entry still restores the original step', async ()
   await type('');
 
   expect(button('+5')).toBeOnTheScreen();
+});
+
+test('the count, step and undo history are back after closing the app', async () => {
+  await open();
+  await tap(button('+1'));
+  await tap(button('+1'));
+  await tap(chip('10'));
+  await tap(button('+10'));
+
+  await reopen();
+
+  expect(count()).toHaveTextContent('12', { exact: true });
+  expect(chip('10')).toBeSelected();
+  for (const expected of ['2', '1', '0']) {
+    await tap(button('Undo'));
+    expect(count()).toHaveTextContent(expected, { exact: true });
+  }
+});
+
+test('a custom step is back after closing the app', async () => {
+  await openCustom();
+  await type('40');
+  await tap(button('+40'));
+
+  await reopen();
+
+  expect(count()).toHaveTextContent('40', { exact: true });
+  expect(button('+40')).toBeOnTheScreen();
+  expect(custom()).toBeSelected();
+  expect(queryField()).not.toBeOnTheScreen();
+});
+
+test('a Reset is still in place after closing the app', async () => {
+  await open();
+  await tap(chip('5'));
+  await tap(button('+5'));
+  await tap(button('Reset'));
+  await tap(button('Tap to confirm'));
+
+  await reopen();
+
+  expect(count()).toHaveTextContent('0', { exact: true });
+  expect(chip('5')).toBeSelected();
+});
+
+test('taps that land before the screen redraws are all saved', async () => {
+  await open();
+  const plus = button('+1');
+  await act(() => {
+    for (let taps = 0; taps < 3; taps++) plus.props.onClick({ stopPropagation() {} });
+  });
+
+  await reopen();
+
+  expect(count()).toHaveTextContent('3', { exact: true });
+});
+
+test('unreadable saved data opens at zero', async () => {
+  Storage.setItemSync('counter.tally', '{oops');
+
+  await open();
+
+  expect(count()).toHaveTextContent('0', { exact: true });
+  expect(button('+1')).toBeOnTheScreen();
+});
+
+test('a failed read does not overwrite the saved tally', async () => {
+  await open();
+  await tap(button('+1'));
+  await screen.unmount();
+  jest.spyOn(Storage, 'getItemSync').mockImplementationOnce(() => {
+    throw new Error('storage is busy');
+  });
+
+  await open();
+  expect(count()).toHaveTextContent('0', { exact: true });
+  await reopen();
+
+  expect(count()).toHaveTextContent('1', { exact: true });
 });
