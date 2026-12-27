@@ -10,7 +10,7 @@ import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { colors } from '../../ui/theme';
 import { DateField } from './DateField';
-import { localDate } from './dates';
+import { parseLocalDate } from './dates';
 import {
   entryDate,
   MEASURES,
@@ -22,6 +22,7 @@ import {
 } from './newPrForm';
 import type { Measure } from './ranking';
 import { findExercise, saveEntry } from './store';
+import { useToday } from './useToday';
 import { formatTimeDigits, type DistanceUnit } from './values';
 
 const LABELS: Record<Measure, string> = {
@@ -73,7 +74,9 @@ export function NewPrScreen() {
   const on = measuresOn(chosen, known?.measure ?? null);
   const shownReps = repsText(reps, on);
   const shownTime = formatTimeDigits(time);
-  const today = localDate(new Date());
+  const today = useToday();
+  // The day on screen, not the clock's, so what is saved is always what was shown.
+  const now = parseLocalDate(today);
 
   // The calendar and Notes are the last things in the form, so the end shows either.
   function scrollToEnd() {
@@ -101,8 +104,8 @@ export function NewPrScreen() {
   }
 
   function save() {
-    // Built again here, so the date is the day Save is tapped.
-    const toStore = toSave(fields, rankingOf(name), new Date());
+    // Built again here, so the ranking is read from the database as Save is tapped.
+    const toStore = toSave(fields, rankingOf(name), now);
     if (!toStore || closed.current) return;
     saveEntry(openAppDatabase(), toStore);
     closed.current = true;
@@ -266,7 +269,7 @@ export function NewPrScreen() {
         </ScrollView>
         {/* The bottom padding keeps Save clear of the home indicator. */}
         <View style={{ paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
-          <MainButton label="Save" onPress={save} disabled={!toSave(fields, known, new Date())} />
+          <MainButton label="Save" onPress={save} disabled={!toSave(fields, known, now)} />
         </View>
       </Screen>
     </KeyboardAvoidingView>

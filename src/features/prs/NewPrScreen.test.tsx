@@ -25,7 +25,11 @@ const setSelection = jest.fn();
 Object.assign(TextInput.prototype, { setSelection });
 
 // The tests in a file share one database.
-beforeEach(() => openAppDatabase().execSync('DELETE FROM entries; DELETE FROM exercises'));
+beforeEach(() => {
+  openAppDatabase().execSync('DELETE FROM entries; DELETE FROM exercises');
+  // `renderRouter` also does this, too late for a test that sets the time first.
+  jest.useFakeTimers();
+});
 
 async function openForm() {
   const app = await renderRouter('./src/app');
@@ -84,16 +88,33 @@ test('Save stores the entry and the list shows it', async () => {
   expect(row.getByText('315 lb × 1')).toBeOnTheScreen();
 });
 
-test('the date is the day Save is tapped', async () => {
-  await openForm();
+test('a form left open past midnight moves to the new day, and saves it', async () => {
   jest.setSystemTime(new Date(2026, 2, 1, 23, 59));
+  await openForm();
   await fill('Back Squat', '315');
-  // Past midnight, with the form already filled in.
+  await tap('Date');
+
   jest.setSystemTime(new Date(2026, 2, 2, 0, 1));
+  await act(() => jest.advanceTimersByTime(1000));
 
-  await fireEvent.press(button('Save'));
-
+  expect(dateText()).toBe('Today, Mar 2, 2026');
+  expect(screen.getByTestId('date-picker').props.maximumDate).toBe(
+    new Date(2026, 2, 2, 23, 59, 59, 999).getTime(),
+  );
+  await tap('Save');
   expect(stored()[0]!.entries[0]!.date).toBe('2026-03-02');
+});
+
+test('Save just after midnight, before the form catches up, saves the day shown', async () => {
+  jest.setSystemTime(new Date(2026, 2, 1, 23, 59));
+  await openForm();
+  await fill('Back Squat', '315');
+
+  jest.setSystemTime(new Date(2026, 2, 2, 0, 0));
+  expect(dateText()).toBe('Today, Mar 1, 2026');
+  await tap('Save');
+
+  expect(stored()[0]!.entries[0]!.date).toBe('2026-03-01');
 });
 
 test('Cancel saves nothing', async () => {
@@ -408,6 +429,10 @@ test('a day picked late in the evening is saved as that local day', async () => 
   // Already the 6th in UTC.
   await pick(new Date(2026, 2, 5, 23, 30));
   expect(dateText()).toBe('Mar 5, 2026');
+  expect(screen.getByTestId('date-picker').props).toMatchObject({
+    date: new Date(2026, 2, 5, 12).getTime(),
+    maximumDate: new Date(2026, 2, 10, 23, 59, 59, 999).getTime(),
+  });
   await fill('Back Squat', '315');
   await tap('Save');
 
