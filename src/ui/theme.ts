@@ -43,4 +43,17 @@ export const sizes = {
   },
   tabLabel: { height: 48, fontSize: 15, fontWeight: '700' },
   link: { height: 44, fontSize: 17 }, // Back and Cancel
+  plates: {
+    total: { fontSize: 56, fontWeight: '800' },
+    unit: { fontSize: 22 },
+    rowHeight: 56,
+    rowRadius: 14,
+    rowPadding: 6,
+    gap: 8,
+    stepRadius: 10, // − and +, which are minTouch square
+    step: { fontSize: 26, fontWeight: '800' },
+    name: { fontSize: 19, fontWeight: '800' },
+    count: { fontSize: 12 },
+    clearHeight: 48,
+  },
 } as const;
