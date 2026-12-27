@@ -274,9 +274,9 @@ describe('removing a round', () => {
   });
 
   it('keeps the same cell selected when an earlier round is removed', () => {
-    const grid = removeRound(type(selectCell(three, 2, 1), 7), 0);
-    expect(grid.selected).toEqual({ round: 1, column: 1 });
-    expect(type(grid, 8).rounds[1]).toEqual([5, 78]);
+    const grid = removeRound(type(selectCell(three, 1, 1), 7), 0);
+    expect(grid.selected).toEqual({ round: 0, column: 1 });
+    expect(type(grid, 8).rounds[0]).toEqual([3, 78]);
   });
 
   it('keeps the same cell selected when a later round is removed', () => {
