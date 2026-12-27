@@ -83,7 +83,8 @@ export function SecondaryButton({
   disabled = false,
   heavy,
   minHeight,
-}: Props & { heavy?: boolean; minHeight?: number }) {
+  compact,
+}: Props & { heavy?: boolean; minHeight?: number; compact?: boolean }) {
   return (
     <Button
       label={label}
@@ -91,6 +92,7 @@ export function SecondaryButton({
       disabled={disabled}
       heavy={heavy}
       minHeight={minHeight}
+      compact={compact}
     />
   );
 }
@@ -118,9 +120,9 @@ export function LinkButton({
   );
 }
 
-type ButtonProps = Props & { heavy?: boolean; minHeight?: number };
+type ButtonProps = Props & { heavy?: boolean; minHeight?: number; compact?: boolean };
 
-function Button({ label, onPress, disabled, heavy, minHeight }: ButtonProps) {
+function Button({ label, onPress, disabled, heavy, minHeight, compact }: ButtonProps) {
   return (
     // Pressable is React Native's bare touchable: it has no look of its own.
     <Pressable
@@ -129,9 +131,27 @@ function Button({ label, onPress, disabled, heavy, minHeight }: ButtonProps) {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, minHeight !== undefined && { minHeight }, disabled && styles.disabled]}
+      style={[
+        styles.button,
+        minHeight !== undefined && { minHeight },
+        compact && [styles.compact, styles.compactSecondary],
+        disabled && styles.disabled,
+      ]}
     >
-      <Text style={[styles.label, styles.secondaryLabel, heavy && styles.heavyLabel]}>{label}</Text>
+      <Text
+        // A compact button keeps its height, so its label wraps to two lines and shrinks if it must.
+        allowFontScaling={!compact}
+        numberOfLines={compact ? 2 : undefined}
+        adjustsFontSizeToFit={compact}
+        style={[
+          styles.label,
+          styles.secondaryLabel,
+          heavy && styles.heavyLabel,
+          compact && styles.compactSecondaryLabel,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -193,6 +213,8 @@ const styles = StyleSheet.create({
     fontSize: sizes.compactButton.fontSize,
     fontWeight: sizes.compactButton.fontWeight,
   },
+  compactSecondary: { paddingHorizontal: sizes.compactButton.secondary.paddingHorizontal },
+  compactSecondaryLabel: { fontSize: sizes.compactButton.secondary.fontSize },
   heavyLabel: { fontWeight: sizes.mainButton.heavyFontWeight },
   disabled: { opacity: sizes.disabledOpacity },
   label: {
