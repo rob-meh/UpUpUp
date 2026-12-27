@@ -1,4 +1,5 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 import { TextInput } from 'react-native';
 
 import { openAppDatabase } from '../../db/database';
@@ -8,6 +9,16 @@ const field = (label: string) => screen.getByLabelText(label);
 const button = (name: string) => screen.getByRole('button', { name });
 const type = (label: string, text: string) => fireEvent.changeText(field(label), text);
 const stored = () => loadExercises(openAppDatabase());
+
+/** Taps one after another, before the screen can react to the first, as very quick taps do. */
+async function tapAtOnce(...names: string[]) {
+  const targets = names.map(button);
+  // Not `fireEvent.press`: it updates the screen after each tap. `onClick` is what a tap calls on
+  // `Pressable`, without the event's details.
+  await act(() => {
+    for (const target of targets) target.props.onClick({});
+  });
+}
 
 // React Native's test double for TextInput has no `setSelection`.
 const setSelection = jest.fn();
@@ -106,4 +117,41 @@ test('the same name, however typed, adds to the same exercise', async () => {
 
   expect(screen.getAllByTestId('exercise-row')).toHaveLength(1);
   expect(stored()[0]!.entries).toHaveLength(2);
+});
+
+test('a double tap on Save stores one entry', async () => {
+  await openForm();
+  await fill('Back Squat', '315');
+
+  await tapAtOnce('Save', 'Save');
+
+  expect(stored()[0]!.entries).toHaveLength(1);
+});
+
+test('Save right after Cancel stores nothing', async () => {
+  await openForm();
+  await fill('Back Squat', '315');
+
+  await tapAtOnce('Cancel', 'Save');
+
+  expect(stored()).toEqual([]);
+});
+
+test('a double tap on Cancel goes back once', async () => {
+  await openForm();
+  const back = jest.spyOn(router, 'back');
+
+  await tapAtOnce('Cancel', 'Cancel');
+
+  expect(back).toHaveBeenCalledTimes(1);
+  back.mockRestore();
+});
+
+test('a double tap on New PR opens one form', async () => {
+  const app = await renderRouter('./src/app');
+
+  await tapAtOnce('+ New PR', '+ New PR');
+  await fireEvent.press(button('Cancel'));
+
+  expect(app.getPathname()).toBe('/');
 });

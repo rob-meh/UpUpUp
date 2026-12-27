@@ -17,8 +17,8 @@ export function NewPrScreen() {
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState('1');
   const repsInput = useRef<ComponentRef<typeof TextInput>>(null);
-  // A second tap can land before the screen has closed.
-  const saved = useRef(false);
+  // A second tap, on Save or Cancel, can land before the screen has closed.
+  const closed = useRef(false);
 
   const fields = { name, weight, reps };
 
@@ -31,21 +31,25 @@ export function NewPrScreen() {
   function save() {
     // Built again here, so the date is the day Save is tapped.
     const toStore = toSave(fields, new Date());
-    if (!toStore || saved.current) return;
+    if (!toStore || closed.current) return;
     saveEntry(openAppDatabase(), toStore);
-    saved.current = true;
+    closed.current = true;
+    router.back();
+  }
+
+  function cancel() {
+    if (closed.current) return;
+    closed.current = true;
     router.back();
   }
 
   return (
     // Shrinks the screen by the keyboard's height, so Save stays above it.
     <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
-      <Screen title="New PR" above={<LinkButton label="Cancel" onPress={() => router.back()} />}>
+      <Screen title="New PR" above={<LinkButton label="Cancel" onPress={cancel} />}>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.fields}
-          // Otherwise the first tap on Save would only close the keyboard.
-          keyboardShouldPersistTaps="handled"
           // The number pads have no Done key.
           keyboardDismissMode="on-drag"
         >
