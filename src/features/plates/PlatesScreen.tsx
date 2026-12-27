@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SecondaryButton } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
 import { colors, sizes } from '../../ui/theme';
+import { Barbell } from './Barbell';
 import { loadBar, saveBar } from './barChoice';
 import { BarPicker } from './BarPicker';
 import { PlateRow } from './PlateRow';
@@ -64,6 +65,7 @@ export function PlatesScreen() {
         <Text testID="message" style={styles.message}>
           {message}
         </Text>
+        <Barbell perSide={perSide} />
         {ROWS.map((row) => (
           <View key={row[0]} style={styles.row}>
             {row.map((plate) => (

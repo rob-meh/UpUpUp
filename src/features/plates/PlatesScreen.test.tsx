@@ -1,5 +1,6 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import Storage from 'expo-sqlite/kv-store';
+import { Dimensions, StyleSheet, type ViewStyle } from 'react-native';
 
 import { colors } from '../../ui/theme';
 import { PLATES, type Plate } from './plateMath';
@@ -42,8 +43,23 @@ function expectSelected(bar: 45 | 35) {
   expect(button(`${other} bar`)).not.toHaveStyle({ backgroundColor: colors.accent });
 }
 
+// Plate weights on one end of the diagram, left to right.
+const end = (side: 'left' | 'right') =>
+  within(screen.getByTestId(`barbell-${side}`))
+    .queryAllByText(/./)
+    .map((label) => label.props.children);
+const barbell = (name: string) => screen.getByRole('image', { name });
+const scale = () => {
+  const { style } = screen.getByTestId('barbell-row').props;
+  return StyleSheet.flatten<ViewStyle>(style)?.transform;
+};
+
 // The saved bar must not carry over to the next test.
-beforeEach(() => Storage.clearSync());
+beforeEach(() => {
+  Storage.clearSync();
+  // A 390 pt iPhone.
+  Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 } });
+});
 afterEach(() => jest.restoreAllMocks());
 
 test('starts at the empty 45 lb bar with a card for each plate', async () => {
@@ -334,4 +350,51 @@ test('erasing a heavy target keeps its plates', async () => {
 
   expect(total()).toHaveTextContent('495 lb');
   expectCounts({ 45: 5 });
+});
+
+test('the diagram starts as an empty bar', async () => {
+  await open();
+
+  expect(barbell('Barbell, no plates')).toBeOnTheScreen();
+  expect(end('left')).toEqual([]);
+  expect(end('right')).toEqual([]);
+});
+
+test('plates show on both ends, mirrored, heaviest nearest the middle', async () => {
+  await open();
+
+  await add(25);
+  await add(45);
+
+  expect(end('left')).toEqual([25, 45]);
+  expect(end('right')).toEqual([45, 25]);
+  expect(barbell('Barbell, each side: 45, 25')).toBeOnTheScreen();
+});
+
+test('the shaft keeps its length, and only a load too wide is scaled', async () => {
+  await open();
+  const shaft = () => screen.getByTestId('shaft');
+  expect(shaft()).toHaveStyle({ width: 120 });
+
+  await type('315');
+
+  expect(shaft()).toHaveStyle({ width: 120 });
+  expect(scale()).toEqual([{ scale: 1 }]);
+
+  await type('495');
+
+  expect(shaft()).toHaveStyle({ width: 120 });
+  expect(scale()).toEqual([{ scale: 350 / 434 }]);
+});
+
+test('the diagram follows a typed target and Clear', async () => {
+  await open();
+
+  await type('225');
+
+  expect(end('right')).toEqual([45, 45]);
+
+  await fireEvent.press(button('Clear'));
+
+  expect(end('right')).toEqual([]);
 });
