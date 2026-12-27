@@ -121,7 +121,7 @@ export function Grid({ grid, setGrid }: Props) {
             </Text>
           </View>
           <View style={styles.body}>
-            <Animated.View style={[styles.follower, follow]}>
+            <Animated.View testID="round-numbers" style={[styles.follower, follow]}>
               {grid.rounds.map((_, r) => (
                 <View key={r} style={styles.sideCell}>
                   <Text allowFontScaling={false} style={styles.muted}>
@@ -143,6 +143,9 @@ export function Grid({ grid, setGrid }: Props) {
           testID="grid-columns"
           horizontal
           scrollEnabled={scrollsSideways}
+          // iOS ignores a tap on the status bar if two ScrollViews answer to it. This leaves
+          // it to the rounds.
+          scrollsToTop={false}
           style={[styles.part, styles.columns]}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -244,7 +247,7 @@ export function Grid({ grid, setGrid }: Props) {
             </Text>
           </Pressable>
           <View style={styles.body}>
-            <Animated.View style={[styles.follower, follow]}>
+            <Animated.View testID="round-totals" style={[styles.follower, follow]}>
               {grid.rounds.map((_, r) => (
                 <View key={r} style={styles.sideCell}>
                   <Total
@@ -321,8 +324,10 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     paddingTop: size.totalsPadding,
   },
-  // Out of the layout, so that many rounds don't make the part taller.
-  follower: { position: 'absolute', top: 0, left: 0, right: 0, gap: size.columnGap },
+  // Out of the layout, so that many rounds don't make the part taller. The rows overflow its
+  // height of 0, which never changes: when a view changes size, iOS applies React's `transform`
+  // again, undoing the native scroll offset (round totals stayed shifted after Reset).
+  follower: { position: 'absolute', top: 0, left: 0, right: 0, height: 0, gap: size.columnGap },
   sideCell: { height: size.cell.height, justifyContent: 'center' },
   rounds: { gap: size.columnGap },
   row: { flexDirection: 'row', alignItems: 'center', gap: size.columnGap },

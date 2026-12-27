@@ -548,6 +548,19 @@ test('names, cells and column totals scroll sideways; round numbers and totals d
   for (const still of fixed) expect(scrollsSideways(still)).toBe(false);
   expect(roundTotal(1)).toHaveAccessibleName('Round 1 total, 0');
   expect(columns().props.keyboardShouldPersistTaps).toBe('handled');
+  // Only the rounds answer a tap on the status bar.
+  expect(columns().props.scrollsToTop).toBe(false);
+});
+
+// Jest can't run the native scroll, so this checks what it needs in order to work.
+test('round numbers and round totals both follow the rounds', async () => {
+  await open();
+
+  for (const side of ['round-numbers', 'round-totals']) {
+    // A height that changed with the rounds would let iOS undo the scroll offset.
+    expect(screen.getByTestId(side)).toHaveStyle({ height: 0 });
+    expect(screen.getByTestId(side)).toHaveStyle({ transform: [{ translateY: -0 }] });
+  }
 });
 
 test('+ scrolls sideways to a new column off screen, and leaves the rounds alone', async () => {
