@@ -4,7 +4,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openAppDatabase } from '../../db/database';
-import { LinkButton } from '../../ui/Button';
+import { LinkButton, MainButton } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
 import { colors, sizes } from '../../ui/theme';
 import { BestCards } from './BestCards';
@@ -55,14 +55,23 @@ export function ExerciseScreen() {
             </Text>
           </View>
         }
-        // No tab bar here, so the list keeps itself clear of the home indicator.
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 20 }]}
+        contentContainerStyle={styles.list}
       />
+      {/* No tab bar here, so the bottom padding keeps the button clear of the home indicator. */}
+      <View style={{ paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
+        <MainButton
+          label="+ New PR"
+          // `navigate`, not `push`: a double tap must not open two forms.
+          onPress={() =>
+            router.navigate({ pathname: '/new-pr', params: { exercise: String(exercise.id) } })
+          }
+        />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: sizes.historyRow.rowGap, paddingTop: 16 },
+  list: { gap: sizes.historyRow.rowGap, paddingTop: 16, paddingBottom: 8 },
   history: { ...sizes.sectionTitle, color: colors.text, marginTop: 24, marginBottom: 4 },
 });

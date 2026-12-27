@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
   Keyboard,
@@ -46,16 +46,23 @@ const UNIT_NAMES: Record<DistanceUnit, string> = { m: 'meters', km: 'kilometers'
 
 export function NewPrScreen() {
   const insets = useSafeAreaInsets();
-  const [name, setName] = useState('');
+  // Read once: nothing else saves while the form is open.
+  const [exercises] = useState(() => loadExercises(openAppDatabase()));
+  // Set when the form is opened from an exercise's screen: the form starts filled in with it.
+  const params = useLocalSearchParams<{ exercise?: string }>();
+  const [start] = useState(() =>
+    exercises.find((exercise) => String(exercise.id) === params.exercise),
+  );
+  const [name, setName] = useState(() => start?.name ?? '');
   const [nameFocused, setNameFocused] = useState(false);
   // The chips tapped on for a new name, and for the known exercise that is named.
   const [chosen, setChosen] = useState<Measure[]>(['weight']);
-  const [knownChosen, setKnownChosen] = useState<Measure[]>([]);
+  const [knownChosen, setKnownChosen] = useState<Measure[]>(() =>
+    start ? rememberedMeasures(start.lastMeasures) : [],
+  );
   // The ranking picked for a new name, or null to follow the default. It is kept while the name
   // is a known exercise's.
   const [picked, setPicked] = useState<Ranking | null>(null);
-  // Read once: nothing else saves while the form is open.
-  const [exercises] = useState(() => loadExercises(openAppDatabase()));
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState<string | null>(null);
   const [time, setTime] = useState('');
