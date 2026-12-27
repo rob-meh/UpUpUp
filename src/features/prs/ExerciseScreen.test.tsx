@@ -277,6 +277,8 @@ test('saving adds to the exercise, and returns to its screen, up to date', async
 
   await type('Weight (lb)', '320');
   await fireEvent.press(button('Save'));
+  // A new best: "HELL YEA!" first.
+  await act(() => jest.advanceTimersByTime(2000));
 
   expect(app.getPathname()).toBe(`/exercise/${exerciseId}`);
   expectCards([['1 rep', '320 lb']]);

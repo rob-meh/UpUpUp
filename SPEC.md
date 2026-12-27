@@ -70,6 +70,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Exercise suggestions appear once you start typing, match anywhere in the name, list the most recently saved first, and show at most 4
 - Remember each exercise's chosen measures. When the name is a known exercise's, typed or picked from the suggestions, its last used measures replace the ones that were on. A measure with a value already typed stays on, and can still be turned off. A measure you typed in and then turned off stays off when the name changes, unless the exercise is ranked by it. Remembered Reps with Weight counts as the Reps that Weight turned on
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
+- Saving a new entry, wherever the form was opened from, opens the screen of the exercise it was saved to. Back from there goes to the exercise list
 - When editing an entry, the chips on are the measures it has values for. Turning a chip off removes that value on Save, without confirmation
 - Editing an entry doesn't change the measures remembered for the next New PR
 - An entry dated after today, because the phone has since moved west, keeps its date when edited
@@ -107,6 +108,8 @@ Entering values:
 - Never for the first entry of a new exercise, and never for an edit
 - A backdated entry counts if it beats every entry in its group, whatever their dates
 - Full-screen orange with big dark text and a vibration. It goes away after about 2 seconds or on a tap, and lands on the exercise screen
+- Taps in the first 0.5 seconds are ignored, so a double tap on Save doesn't skip it
+- The text pops in. With Reduce Motion on, it just appears
 
 ## 5. Counter tab
 A switch between two modes. Each keeps its own state until reset, including after closing the app, and the tab reopens in the mode last used. No history, no timer. The screen stays awake only while this tab is open.

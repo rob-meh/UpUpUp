@@ -51,6 +51,9 @@ export function ExerciseScreen() {
       }
     >
       <FlatList
+        // After a save under another name this screen is given that exercise. The list then starts
+        // fresh: at the top, with "Ranked by" closed.
+        key={id}
         data={exercise.entries}
         keyExtractor={(entry) => String(entry.id)}
         renderItem={({ item }) => (
