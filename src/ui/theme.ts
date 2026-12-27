@@ -43,4 +43,14 @@ export const sizes = {
   },
   tabLabel: { height: 48, fontSize: 15, fontWeight: '700' },
   link: { height: 44, fontSize: 17 }, // Back and Cancel
+  prRow: {
+    minHeight: 68,
+    borderRadius: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    rowGap: 10,
+    nameScoreGap: 12,
+    name: { fontSize: 18, fontWeight: '600' },
+    score: { fontSize: 22, fontWeight: '800' },
+  },
 } as const;
