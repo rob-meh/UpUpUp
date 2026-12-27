@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
 import { displayName } from './gridLogic';
+import { holdToRemove } from './holdToRemove';
 
 type Props = {
   column: number;
@@ -64,8 +65,8 @@ export function ColumnName({
           accessibilityLabel={`${label}, ${displayName(name, column)}`}
           accessibilityHint={removable ? 'Press and hold to remove the column' : undefined}
           onPress={onEdit}
-          // Given even for the only column: without it, letting go of a long hold counts as a tap.
-          onLongPress={onRemove}
+          // The only column can't be removed, so holding it has no second vibration.
+          {...holdToRemove(removable ? onRemove : undefined)}
           style={[styles.fill, styles.button]}
         >
           <Text

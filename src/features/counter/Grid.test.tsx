@@ -1,4 +1,6 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { userEvent } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import Storage from 'expo-sqlite/kv-store';
 import { Alert, type AlertButton, Dimensions, ScrollView } from 'react-native';
 
@@ -712,6 +714,100 @@ test('the only column cannot be removed, and holding it does not edit it', async
   expect(alert).not.toHaveBeenCalled();
   noNameField();
   expect(nameButton(1)).toBeOnTheScreen();
+});
+
+// A finger on a name, through React Native's own press timing.
+describe('vibrating while a name is held', () => {
+  const { Light, Heavy } = Haptics.ImpactFeedbackStyle;
+  let impact: jest.SpiedFunction<typeof Haptics.impactAsync>;
+
+  // `renderRouter` turns on fake timers.
+  beforeEach(() => {
+    impact = jest.spyOn(Haptics, 'impactAsync').mockResolvedValue();
+  });
+  afterEach(() => impact.mockRestore());
+
+  const vibrations = () => impact.mock.calls.map(([style]) => style);
+  const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+  const finger = () => ({
+    persist() {},
+    currentTarget: { measure() {} },
+    nativeEvent: { touches: [], changedTouches: [], pageX: 0, pageY: 0, timestamp: Date.now() },
+  });
+
+  test('a tap vibrates lightly once, and edits the name', async () => {
+    const { alert } = watchAlert();
+    alert.mockClear();
+    await open();
+
+    await userEvent.setup().press(nameButton(1));
+
+    expect(vibrations()).toEqual([Light]);
+    expect(nameField(1)).toBeOnTheScreen();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  test('holding vibrates lightly, then heavily as the confirm opens', async () => {
+    const { alert } = watchAlert();
+    alert.mockClear();
+    await open();
+    const times: number[] = [];
+    impact.mockImplementation(async () => {
+      times.push(Date.now());
+    });
+    const landed = Date.now();
+
+    await userEvent.setup().longPress(nameButton(1), { duration: 800 });
+
+    expect(vibrations()).toEqual([Light, Heavy]);
+    expect(times.map((time) => time - landed)).toEqual([100, 500]);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.lastCall?.[0]).toBe('Remove Ex 1?');
+    noNameField();
+  });
+
+  test('holding the only column vibrates once, and neither asks nor edits', async () => {
+    const { alert, choose } = watchAlert();
+    await open();
+    await hold(2);
+    await choose('Remove');
+    alert.mockClear();
+    impact.mockClear();
+
+    await userEvent.setup().longPress(nameButton(1), { duration: 800 });
+
+    expect(vibrations()).toEqual([Light]);
+    expect(alert).not.toHaveBeenCalled();
+    noNameField();
+  });
+
+  // What the sideways ScrollView does when a swipe starts on a name.
+  test('a touch taken over by scrolling does not vibrate or ask', async () => {
+    const { alert } = watchAlert();
+    alert.mockClear();
+    await open();
+    const name = nameButton(1);
+
+    await act(() => name.props.onResponderGrant(finger()));
+    await wait(50);
+    await act(() => name.props.onResponderTerminate(finger()));
+    await wait(1000);
+
+    expect(vibrations()).toEqual([]);
+    expect(alert).not.toHaveBeenCalled();
+    noNameField();
+  });
+
+  test('a phone that cannot vibrate still asks', async () => {
+    const { alert } = watchAlert();
+    alert.mockClear();
+    impact.mockRejectedValue(new Error('no haptics'));
+    await open();
+
+    await userEvent.setup().longPress(nameButton(1), { duration: 800 });
+
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('holding a name while another is typed keeps what was typed', async () => {
