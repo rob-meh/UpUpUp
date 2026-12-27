@@ -373,6 +373,22 @@ test('changing the ranking changes only that, and no entry', () => {
   expect(rows(db)).toEqual(before);
 });
 
+test("another exercise's entries don't stop a change of ranking", () => {
+  const db = emptyDatabase();
+  const { exerciseId } = saveEntry(db, squat({}, { ranking: { ...byWeight, measure: 'reps' } }));
+  // No weight, so it would block the change if its entry counted.
+  saveEntry(db, {
+    name: 'Run',
+    entry: { ...blank, time: 600 },
+    measures: ['time'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+
+  changeRanking(db, exerciseId, byWeight);
+
+  expect(rankingOf(db, exerciseId)).toEqual(byWeight);
+});
+
 test('changing the ranking keeps the time direction picked', () => {
   const db = emptyDatabase();
   const { exerciseId } = saveEntry(db, {

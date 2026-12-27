@@ -2,7 +2,7 @@
 
 import type { Database } from '../../db/migrate';
 import { cleanName, nameKey } from './names';
-import type { Entry, Measure, Ranking } from './ranking';
+import { type Entry, type Measure, type Ranking, sharedMeasures } from './ranking';
 
 export type NewEntry = Omit<Entry, 'savedAt'> & { notes: string | null };
 
@@ -182,15 +182,6 @@ export function deleteEntry(db: Database, exerciseId: number, entryId: number): 
   });
 }
 
-// The column of `entries` that holds each measure. Only these go into the SQL below.
-const MEASURE_COLUMNS: Record<Measure, string> = {
-  weight: 'weight',
-  reps: 'reps',
-  time: 'time',
-  calories: 'calories',
-  distance: 'distance',
-};
-
 /**
  * Changes what the exercise is ranked by. No entry is changed. Throws, leaving the ranking as it
  * was, if there is no such exercise or one of its entries lacks the measure.
@@ -201,14 +192,11 @@ export function changeRanking(
   { measure, timeDirection }: Ranking,
 ): void {
   db.withTransactionSync(() => {
-    if (!db.getFirstSync('SELECT id FROM exercises WHERE id = ?', exerciseId)) {
-      throw new Error('There is no such exercise');
+    const exercise = loadExercise(db, exerciseId);
+    if (!exercise) throw new Error('There is no such exercise');
+    if (!sharedMeasures(exercise.entries).includes(measure)) {
+      throw new Error(`Not every entry has ${measure}`);
     }
-    const lacking = db.getFirstSync(
-      `SELECT id FROM entries WHERE exercise_id = ? AND ${MEASURE_COLUMNS[measure]} IS NULL`,
-      exerciseId,
-    );
-    if (lacking) throw new Error(`Not every entry has ${measure}`);
 
     db.runSync(
       'UPDATE exercises SET ranking_measure = ?, time_direction = ? WHERE id = ?',

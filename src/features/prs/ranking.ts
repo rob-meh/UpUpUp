@@ -69,11 +69,12 @@ function groupOf(entry: Entry, measure: Measure, hasDistances: boolean): Group {
   return { kind: 'distance', distance: entry.distance, unit: entry.distanceUnit };
 }
 
-const ALL_MEASURES: readonly Measure[] = ['weight', 'reps', 'time', 'calories', 'distance'];
+/** In the order of the chips and fields. */
+export const MEASURES: readonly Measure[] = ['weight', 'reps', 'time', 'calories', 'distance'];
 
 /** The measures every entry has: what an exercise's ranking can be changed to (SPEC.md 4.4). */
 export function sharedMeasures(entries: readonly Entry[]): Measure[] {
-  return ALL_MEASURES.filter((measure) => entries.every((entry) => entry[measure] !== null));
+  return MEASURES.filter((measure) => entries.every((entry) => entry[measure] !== null));
 }
 
 /** The best entry of each group, lowest group first and "No distance" last. */
