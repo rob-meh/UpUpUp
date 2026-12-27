@@ -78,6 +78,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Entries that are not bests are still saved
 
 Entering values:
+- **Decimals:** in weight and distance a comma counts as the decimal point (`187,5` is 187.5), never as a thousands separator, so `1,000` is not accepted
 - **Weight:** lb, up to one decimal place. Show whole numbers without a decimal (`315`, `187.5`). Zero is not allowed
 - **Time:** type digits only and they fill in from the right: `432` → `4:32`, `10500` → `1:05:00`. Whole seconds. Zero and impossible times are not allowed: seconds over 59 (`4:75`), or minutes over 59 when there are hours (`1:75:00`)
 - **Reps and calories:** whole numbers. Zero is not allowed
@@ -156,6 +157,7 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 - If not exact, show the closest weight below and say so: "Closest below: 225 lb"
 - If the target is below the bar weight, say so and show the empty bar: "Below the 45 lb bar" (naming the current bar)
 - Targets go up to 1,000 lb, with up to one decimal place. Above that, show the empty bar and say "More than the bar can hold"
+- A comma works as the decimal point
 - Erasing the target box keeps the current plates
 
 | Target | Bar | Per side | Result |
