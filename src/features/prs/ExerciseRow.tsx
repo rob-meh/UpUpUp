@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
 import { headline } from './ranking';
@@ -9,13 +10,21 @@ export function ExerciseRow({ exercise }: { exercise: Exercise }) {
   const best = headline(exercise.entries, exercise.ranking);
 
   return (
-    // `accessible` makes VoiceOver read the name and the score as one item.
-    <View accessible testID="exercise-row" style={styles.row}>
+    // VoiceOver reads the name and the score as one button.
+    <Pressable
+      accessibilityRole="button"
+      testID="exercise-row"
+      // `navigate`, not `push`: a double tap must not open the screen twice.
+      onPress={() =>
+        router.navigate({ pathname: '/exercise/[id]', params: { id: String(exercise.id) } })
+      }
+      style={styles.row}
+    >
       <Text numberOfLines={2} style={styles.name}>
         {exercise.name}
       </Text>
       {best && <Text style={styles.score}>{formatScore(best, exercise.ranking.measure)}</Text>}
-    </View>
+    </Pressable>
   );
 }
 

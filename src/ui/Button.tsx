@@ -36,9 +36,23 @@ export function SecondaryButton({
 }
 
 /** A text link, such as Cancel. */
-export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function LinkButton({
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  /** What VoiceOver reads, if not the label. */
+  accessibilityLabel?: string;
+  onPress: () => void;
+}) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={styles.link}
+    >
       <Text style={styles.linkLabel}>{label}</Text>
     </Pressable>
   );

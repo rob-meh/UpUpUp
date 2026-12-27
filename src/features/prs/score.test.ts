@@ -1,5 +1,5 @@
 import { headline, type Entry, type Ranking } from './ranking';
-import { formatScore } from './score';
+import { formatEntry, formatGroup, formatScore, formatValue } from './score';
 
 const blank: Entry = {
   date: '2026-03-01',
@@ -98,4 +98,26 @@ test.each<[string, string, Ranking, Partial<Entry>[]]>([
   ],
 ])('shows %s as %s', (_, expected, ranking, entries) => {
   expect(score(ranking, ...entries)).toBe(expected);
+});
+
+test('labels each kind of group', () => {
+  expect(formatGroup({ kind: 'reps', reps: 1 })).toBe('1 rep');
+  expect(formatGroup({ kind: 'reps', reps: 3 })).toBe('3 reps');
+  expect(formatGroup({ kind: 'distance', distance: 1.5, unit: 'km' })).toBe('1.5 km');
+  expect(formatGroup({ kind: 'noDistance' })).toBe('No distance');
+  expect(formatGroup({ kind: 'all' })).toBe('Best');
+});
+
+test('a value leaves out the reps and the distance', () => {
+  expect(formatValue({ ...blank, weight: 315, reps: 1 }, 'weight')).toBe('315 lb');
+  expect(formatValue({ ...blank, time: 94, distance: 500, distanceUnit: 'm' }, 'time')).toBe(
+    '1:34',
+  );
+});
+
+test('an entry keeps its own distance unit, and may have no distance', () => {
+  const run = { ...blank, time: 240, distance: 1000, distanceUnit: 'm' as const };
+  expect(formatEntry(run, 'time')).toBe('1000 m · 4:00');
+  expect(formatEntry({ ...blank, time: 240 }, 'time')).toBe('4:00');
+  expect(formatEntry({ ...blank, weight: 315, reps: 1 }, 'weight')).toBe('315 lb × 1');
 });
