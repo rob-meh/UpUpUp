@@ -15,8 +15,6 @@ export const FRAME_COUNT = SHEET.columns * SHEET.rows;
 export const FRAME_MS = 1000 / 30;
 /** The frame that comes after the last one. */
 export const LOOP_TO = 36;
-/** The one that Reduce Motion shows. */
-export const STILL_FRAME = 45;
 /**
  * Longer than "HELL YEA!" shows, because it stays on screen while the exercise slides in. The fire
  * must not freeze then.

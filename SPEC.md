@@ -22,7 +22,8 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Bottom tabs: **PRs**, **Counter**, **Plates**
 - Dark theme, orange accent `#FF7A1A`, dark text on orange
 - Large touch targets (44 pt minimum), one-thumb use, as little typing as possible
-- Main (orange) buttons are keys in a dark frame. A key drops on touch-down, quickly and without bouncing, with a heavy vibration. Nothing vibrates on release. Sliding the finger off cancels. With Reduce Motion on, the key darkens without moving. Disabled buttons don't move or vibrate
+- Main (orange) buttons are keys in a dark frame. A key drops on touch-down, quickly and without bouncing, with a heavy vibration. Nothing vibrates on release. Sliding the finger off cancels. Disabled buttons don't move or vibrate
+- The app ignores the iPhone's Reduce Motion setting: it never reads it, and everything animates the same with it on. Screen transitions that iOS changes by itself are left to iOS
 
 ## 4. PRs tab
 
@@ -109,8 +110,8 @@ Entering values:
 - A backdated entry counts if it beats every entry in its group, whatever their dates
 - Full-screen steel diamond plate with big white-hot text, outlined in black, and a vibration. It goes away after about 2 seconds or on a tap, and lands on the exercise screen
 - Taps in the first 0.5 seconds are ignored, so a double tap on Save doesn't skip it
-- The text pops in. With Reduce Motion on, it just appears
-- Realistic fire blasts up from the bottom of the screen, behind the text, with embers, and flickers intensely until it goes away. It never delays a tap or the exercise screen. With Reduce Motion on, it shows but stands still, without embers
+- The text pops in
+- Realistic fire blasts up from the bottom of the screen, behind the text, with embers, and flickers intensely until it goes away. It never delays a tap or the exercise screen
 
 ## 5. Counter tab
 A switch between two modes. Each keeps its own state until reset, including after closing the app, and the tab reopens in the mode last used. No history, no timer. The screen stays awake only while this tab is open.

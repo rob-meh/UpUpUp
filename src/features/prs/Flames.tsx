@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   type ImageSourcePropType,
   StyleSheet,
   useWindowDimensions,
@@ -10,15 +9,7 @@ import {
 } from 'react-native';
 
 import { colors } from '../../ui/theme';
-import {
-  EMBERS,
-  emberKeyframes,
-  FIRE_MS,
-  fireKeyframes,
-  fireSize,
-  frameOffset,
-  STILL_FRAME,
-} from './flames';
+import { EMBERS, emberKeyframes, FIRE_MS, fireKeyframes, fireSize } from './flames';
 
 /** How long the fire waits for its picture. After this it starts anyway. */
 const LOAD_WAIT_MS = 300;
@@ -26,7 +17,7 @@ const LOAD_WAIT_MS = 300;
 const picture = require('./fire.webp') as ImageSourcePropType;
 
 /** Fire that blasts up from the bottom and burns (SPEC.md 4.5). */
-export function Flames({ reduceMotion }: { reduceMotion: boolean }) {
+export function Flames() {
   return (
     <View
       testID="flames"
@@ -35,22 +26,7 @@ export function Flames({ reduceMotion }: { reduceMotion: boolean }) {
       accessibilityElementsHidden
       style={StyleSheet.absoluteFill}
     >
-      {reduceMotion ? <StillFire /> : <Burning />}
-    </View>
-  );
-}
-
-function StillFire() {
-  const { fire, sheet } = fireSize(useWindowDimensions());
-  const { x, y } = frameOffset(STILL_FRAME, fire);
-  return (
-    <View style={[styles.window, fire]}>
-      <Image
-        testID="fire"
-        source={picture}
-        resizeMode="stretch"
-        style={[sheet, { transform: [{ translateX: x }, { translateY: y }] }]}
-      />
+      <Burning />
     </View>
   );
 }

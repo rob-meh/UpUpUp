@@ -15,7 +15,6 @@ import {
   LOOP_TO,
   PLAYED,
   SHEET,
-  STILL_FRAME,
 } from './flames';
 
 const SCREENS = [
@@ -51,7 +50,6 @@ test('it plays every frame once, then repeats the burn without the blast', () =>
   expect(PLAYED.slice(0, FRAME_COUNT)).toEqual(Array.from({ length: FRAME_COUNT }, (_, i) => i));
   expect(PLAYED[FRAME_COUNT]).toBe(LOOP_TO);
   expect(PLAYED.every((frame) => frame >= 0 && frame < FRAME_COUNT)).toBe(true);
-  expect(STILL_FRAME).toBeLessThan(FRAME_COUNT);
 });
 
 test('the fire outlasts the "HELL YEA!" it is behind', () => {

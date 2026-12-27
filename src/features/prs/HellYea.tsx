@@ -35,13 +35,12 @@ const OUTLINE = [
 );
 
 type Props = {
-  reduceMotion: boolean;
   /** Called once, after about 2 seconds or on a tap. Only the first one passed is used. */
   onDone: () => void;
 };
 
 /** The full-screen celebration of a new best (SPEC.md 4.5). */
-export function HellYea({ reduceMotion, onDone }: Props) {
+export function HellYea({ onDone }: Props) {
   const [shownAt] = useState(() => Date.now());
   // The timer and a tap share this, so only one of them counts.
   const [finish] = useState(() => {
@@ -52,7 +51,7 @@ export function HellYea({ reduceMotion, onDone }: Props) {
       onDone();
     };
   });
-  const [scale] = useState(() => new Animated.Value(reduceMotion ? 1 : popFrom));
+  const [scale] = useState(() => new Animated.Value(popFrom));
 
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -63,14 +62,13 @@ export function HellYea({ reduceMotion, onDone }: Props) {
   }, [finish]);
 
   useEffect(() => {
-    if (reduceMotion) return;
     Animated.timing(scale, {
       toValue: 1,
       duration: popMs,
       easing: Easing.out(Easing.back(2)),
       useNativeDriver: true,
     }).start();
-  }, [reduceMotion, scale]);
+  }, [scale]);
 
   function tap() {
     // The second tap of a double tap on Save must not skip it.
@@ -87,7 +85,7 @@ export function HellYea({ reduceMotion, onDone }: Props) {
         resizeMode="repeat"
         style={styles.plate}
       />
-      <Flames reduceMotion={reduceMotion} />
+      <Flames />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={LABEL}
