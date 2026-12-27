@@ -131,7 +131,7 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 - Start with 2 columns, 1 round and the first cell selected. `+` adds more columns, with no limit. The minimum is 1
 - New columns have a blank name with a grey hint (`Ex 1`, `Ex 2`)
 - Tap a name to edit it with the phone keyboard, which starts in all caps
-- Press and hold a name to remove its column, after confirming. Its numbers are dropped. If the selected cell was in it, the column that takes its place is selected, or the one before it if it was last
+- Press and hold a name to remove its column, after confirming. Its numbers are dropped. If the selected cell was in it, the column that takes its place is selected, or the one before it if it was last. The phone vibrates lightly as the finger lands on a name, and heavily, like a click, as the confirm opens; with only one column there is just the first vibration
 - Up to 4 columns fit on screen. With 5 or more, columns keep the 4-column width and scroll sideways, while round numbers and round totals stay fixed. Next scrolls to the selected cell. When `+` adds a column off screen, the Grid scrolls sideways to show it; the selection doesn't change
 - Tap any cell to select it and edit. Cells hold 0 to 999. A digit that would take a cell over 999 is ignored; +1 and +5 stop at 999
 - An empty cell stays blank, including after erasing it, and counts as 0 in totals
