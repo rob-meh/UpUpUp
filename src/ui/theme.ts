@@ -64,5 +64,19 @@ export const sizes = {
       borderRadius: 12,
       label: { fontSize: 14, fontWeight: '700' },
     },
+    // The diagram, at full size. A load too wide for the screen scales all of it.
+    barbell: {
+      height: 96,
+      gap: 3, // between the sleeve, plates, collar and shaft
+      shaft: { width: 120, height: 12 }, // the sleeves are as high as the shaft
+      sleeveMinWidth: 18, // what shows beyond the outermost plate
+      collar: { width: 8, height: 34, borderRadius: 2 },
+      plate: {
+        width: 22,
+        borderRadius: 5,
+        height: { 55: 96, 45: 92, 35: 80, 25: 68, 15: 56, 10: 48, 5: 40, 2.5: 34 },
+      },
+      label: { fontSize: 11, fontWeight: '800' },
+    },
   },
 } as const;
