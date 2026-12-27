@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 
 import { openAppDatabase } from '../../db/database';
 import type { Measure, Ranking } from './ranking';
-import { loadExercises, saveEntry, type NewEntry } from './store';
+import { loadExercise, loadExercises, saveEntry, type NewEntry } from './store';
 
 const blank: NewEntry = {
   date: '2026-03-01',
@@ -325,4 +325,97 @@ test('an unknown exercise gives a blank form', async () => {
   expect(screen.getByLabelText('Exercise')).toHaveDisplayValue('');
   expect(screen.getByLabelText('Weight (lb)')).toHaveDisplayValue('');
   expect(screen.getByLabelText('Reps')).toHaveDisplayValue('1');
+});
+
+/** Every entry row as stored, `saved_at` included. */
+const entryRows = () => openAppDatabase().getAllSync('SELECT * FROM entries ORDER BY id');
+
+const rankedBy = (current: string) => button(`Ranked by: ${current}`);
+
+/** Opens the "Ranked by" line and returns the choices listed. */
+async function openRankings(current: string) {
+  await fireEvent.press(rankedBy(current));
+  return within(screen.getByTestId('rankings')).getAllByRole('button');
+}
+
+function expectChoices(choices: ReturnType<typeof screen.getAllByRole>, ...names: string[]) {
+  expect(choices).toHaveLength(names.length);
+  names.forEach((name, index) => expect(choices[index]).toHaveTextContent(name));
+}
+
+test('picking another ranking updates the bests, history and headline, not the entries', async () => {
+  save('Back Squat', 'weight', { weight: 315, reps: 1 });
+  const { exerciseId } = save('Back Squat', 'weight', { weight: 285, reps: 5 });
+  const before = entryRows();
+  const app = await renderRouter('./src/app');
+  await fireEvent.press(screen.getByRole('button', { name: /Back Squat/ }));
+
+  expectChoices(
+    await openRankings('Weight, heavier wins'),
+    'Weight, heavier wins',
+    'Reps, more wins',
+  );
+  await fireEvent.press(button('Reps, more wins'));
+
+  expect(screen.queryByTestId('rankings')).toBeNull();
+  expect(rankedBy('Reps, more wins')).toBeOnTheScreen();
+  expectCards([['Best', '5 reps']]);
+  expectHistory(['Mar 1, 2026', '5 reps', 'No notes'], ['Mar 1, 2026', '1 rep', 'No notes']);
+  expect(entryRows()).toEqual(before);
+
+  await fireEvent.press(button('Back to PRs'));
+
+  expect(app.getPathname()).toBe('/');
+  expect(
+    within(screen.getByRole('button', { name: /Back Squat/ })).getByText('5 reps'),
+  ).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: /Back Squat/ }));
+
+  expect(rankedBy('Reps, more wins')).toBeOnTheScreen();
+  expect(loadExercise(openAppDatabase(), exerciseId)!.ranking.measure).toBe('reps');
+});
+
+test('time can change between faster and longer, and to another measure', async () => {
+  save('Run', 'time', { time: 240, distance: 1, distanceUnit: 'km' });
+  const { exerciseId } = save('Run', 'time', { time: 300, distance: 1, distanceUnit: 'km' });
+  const before = entryRows();
+  await open(exerciseId);
+
+  expectChoices(
+    await openRankings('Time, faster wins'),
+    'Time, faster wins',
+    'Time, longer wins',
+    'Distance, more wins',
+  );
+  await fireEvent.press(button('Time, longer wins'));
+
+  expectCards([['1 km', '5:00']]);
+
+  await openRankings('Time, longer wins');
+  await fireEvent.press(button('Distance, more wins'));
+
+  expectCards([['Best', '1 km']]);
+  expect(entryRows()).toEqual(before);
+});
+
+test('a measure that one entry lacks is not offered', async () => {
+  save('Run', 'time', { time: 240, distance: 1, distanceUnit: 'km' });
+  const { exerciseId } = save('Run', 'time', { time: 300 });
+  await open(exerciseId);
+
+  expectChoices(await openRankings('Time, faster wins'), 'Time, faster wins', 'Time, longer wins');
+});
+
+test('New PR then locks on the new ranking measure', async () => {
+  const { exerciseId } = save('Back Squat', 'weight', { weight: 315, reps: 1 });
+  await open(exerciseId);
+  await openRankings('Weight, heavier wins');
+  await fireEvent.press(button('Reps, more wins'));
+
+  await fireEvent.press(button('+ New PR'));
+
+  expect(chip('Reps')).toBeSelected();
+  expect(chip('Reps')).toBeDisabled();
+  expect(chip('Weight')).toBeEnabled();
 });

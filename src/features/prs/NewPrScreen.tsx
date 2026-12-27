@@ -27,7 +27,6 @@ import {
   fieldsFromEntry,
   keepTyped,
   MEASURE_LABELS,
-  MEASURES,
   measuresOn,
   rankingOptions,
   rememberedMeasures,
@@ -37,7 +36,7 @@ import {
   typeTime,
 } from './newPrForm';
 import { RankedBy } from './RankedBy';
-import type { Measure, Ranking } from './ranking';
+import { type Measure, MEASURES, type Ranking } from './ranking';
 import { Suggestions } from './Suggestions';
 import { deleteEntry, loadExercises, saveEntry, updateEntry } from './store';
 import { useToday } from './useToday';

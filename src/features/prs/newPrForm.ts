@@ -2,7 +2,7 @@
 
 import { localDate } from './dates';
 import { cleanName } from './names';
-import type { Measure, Ranking } from './ranking';
+import { MEASURES, type Measure, type Ranking } from './ranking';
 import type { NewEntry, Save } from './store';
 import {
   parseCount,
@@ -12,9 +12,6 @@ import {
   parseWeight,
   type DistanceUnit,
 } from './values';
-
-/** In the order of the chips and fields. */
-export const MEASURES: readonly Measure[] = ['weight', 'reps', 'time', 'calories', 'distance'];
 
 /** The fields as typed, including ones whose measure is off. */
 export type NewPrFields = {
@@ -119,7 +116,7 @@ export function rankingText({ measure, timeDirection }: Ranking): string {
   return `${MEASURE_LABELS[measure]}, ${wins} wins`;
 }
 
-/** What a new exercise can be ranked by: the measures that are on, in the order of the chips. */
+/** The rankings to choose from for these measures, in the order of the chips. */
 export function rankingOptions(on: readonly Measure[]): Ranking[] {
   return MEASURES.filter((measure) => on.includes(measure)).flatMap((measure): Ranking[] =>
     measure === 'time'

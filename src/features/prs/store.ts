@@ -2,7 +2,7 @@
 
 import type { Database } from '../../db/migrate';
 import { cleanName, nameKey } from './names';
-import type { Entry, Measure, Ranking } from './ranking';
+import { type Entry, type Measure, type Ranking, sharedMeasures } from './ranking';
 
 export type NewEntry = Omit<Entry, 'savedAt'> & { notes: string | null };
 
@@ -177,6 +177,31 @@ export function deleteEntry(db: Database, exerciseId: number, entryId: number): 
       `DELETE FROM exercises WHERE id = ?
         AND NOT EXISTS (SELECT 1 FROM entries WHERE exercise_id = ?)`,
       exerciseId,
+      exerciseId,
+    );
+  });
+}
+
+/**
+ * Changes what the exercise is ranked by. No entry is changed. Throws, leaving the ranking as it
+ * was, if there is no such exercise or one of its entries lacks the measure.
+ */
+export function changeRanking(
+  db: Database,
+  exerciseId: number,
+  { measure, timeDirection }: Ranking,
+): void {
+  db.withTransactionSync(() => {
+    const exercise = loadExercise(db, exerciseId);
+    if (!exercise) throw new Error('There is no such exercise');
+    if (!sharedMeasures(exercise.entries).includes(measure)) {
+      throw new Error(`Not every entry has ${measure}`);
+    }
+
+    db.runSync(
+      'UPDATE exercises SET ranking_measure = ?, time_direction = ? WHERE id = ?',
+      measure,
+      timeDirection,
       exerciseId,
     );
   });

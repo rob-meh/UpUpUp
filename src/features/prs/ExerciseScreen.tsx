@@ -9,8 +9,10 @@ import { Screen } from '../../ui/Screen';
 import { colors, sizes } from '../../ui/theme';
 import { BestCards } from './BestCards';
 import { HistoryRow } from './HistoryRow';
-import { bestsByGroup } from './ranking';
-import { loadExercise } from './store';
+import { rankingOptions } from './newPrForm';
+import { RankedBy } from './RankedBy';
+import { bestsByGroup, type Ranking, sharedMeasures } from './ranking';
+import { changeRanking, loadExercise } from './store';
 
 export function ExerciseScreen() {
   // The `[id]` in the route's file name.
@@ -30,6 +32,11 @@ export function ExerciseScreen() {
 
   if (!exercise) return null;
   const { measure } = exercise.ranking;
+
+  function pickRanking(ranking: Ranking) {
+    changeRanking(openAppDatabase(), Number(id), ranking);
+    setExercise(load());
+  }
 
   return (
     <Screen
@@ -62,6 +69,13 @@ export function ExerciseScreen() {
         ListHeaderComponent={
           <View>
             <BestCards bests={bestsByGroup(exercise.entries, exercise.ranking)} measure={measure} />
+            <View style={styles.rankedBy}>
+              <RankedBy
+                ranking={exercise.ranking}
+                options={rankingOptions(sharedMeasures(exercise.entries))}
+                onPick={pickRanking}
+              />
+            </View>
             <Text accessibilityRole="header" style={styles.history}>
               History
             </Text>
@@ -85,5 +99,6 @@ export function ExerciseScreen() {
 
 const styles = StyleSheet.create({
   list: { gap: sizes.historyRow.rowGap, paddingTop: 16, paddingBottom: 8 },
-  history: { ...sizes.sectionTitle, color: colors.text, marginTop: 24, marginBottom: 4 },
+  rankedBy: { marginTop: 8 },
+  history: { ...sizes.sectionTitle, color: colors.text, marginTop: 8, marginBottom: 4 },
 });
