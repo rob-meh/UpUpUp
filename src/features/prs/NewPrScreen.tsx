@@ -107,14 +107,13 @@ export function NewPrScreen() {
     setName(next);
     const match = exerciseNamed(next);
     if (match?.id === known?.id) return;
-    if (match) setKnownChosen(keepTyped(rememberedMeasures(match.lastMeasures), on, fields));
-    else {
-      // One that is off although it has a value was turned off on purpose.
-      const stillWanted = chosen.filter(
-        (measure) => on.includes(measure) || !fields[measure]?.trim(),
-      );
-      setChosen(keepTyped(stillWanted, on, fields));
-    }
+    // One that is off although it has a value was turned off on purpose.
+    const base = (match ? rememberedMeasures(match.lastMeasures) : chosen).filter(
+      (measure) => on.includes(measure) || !fields[measure]?.trim(),
+    );
+    // Not the Reps that Weight adds: the user's taps, and a locked measure.
+    const own = ranking ? [...active, ranking.measure] : active;
+    (match ? setKnownChosen : setChosen)(keepTyped(base, own, on, fields));
   }
 
   function pick(suggestion: string) {

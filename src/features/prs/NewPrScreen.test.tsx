@@ -644,3 +644,108 @@ test('Save waits for the ranked measure of a known exercise', async () => {
 
   expect(button('Save')).toBeDisabled();
 });
+
+test('a value turned off stays off, though the exercise remembers its measure', async () => {
+  saveEntry(openAppDatabase(), {
+    name: 'Sled',
+    entry: {
+      date: '2026-03-01',
+      weight: 90,
+      reps: 1,
+      time: 30,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['time', 'weight', 'reps'],
+    ranking: { measure: 'time', timeDirection: 'faster' },
+  });
+  await openForm();
+  await type('Exercise', 'Sled');
+  await type('Weight (lb)', '100');
+  await type('Time', '45');
+  await tap('Weight');
+
+  await type('Exercise', 'Sle');
+  await type('Exercise', 'Sled');
+  await tap('Save');
+
+  const entry = stored()[0]!.entries.find((saved) => saved.time === 45);
+  expect(entry).toMatchObject({ weight: null, reps: null });
+});
+
+/** Stores a Pull-up with Reps and Time, ranked by reps. */
+function storePullUp() {
+  saveEntry(openAppDatabase(), {
+    name: 'Pull-up',
+    entry: {
+      date: '2026-03-01',
+      weight: null,
+      reps: 10,
+      time: 60,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['reps', 'time'],
+    ranking: { measure: 'reps', timeDirection: 'faster' },
+  });
+}
+
+test('ranked reps stay after Weight is added and the name changes', async () => {
+  storePullUp();
+  await openForm();
+  await type('Exercise', 'Pull-up');
+  await type('Reps', '15');
+  await type('Time', '130');
+  await tap('Weight');
+  await type('Weight (lb)', '25');
+
+  await type('Exercise', 'Pull-ups');
+  await tap('Weight');
+  await tap('Save');
+
+  const added = stored().find((exercise) => exercise.name === 'Pull-ups')!;
+  expect(added.entries[0]).toMatchObject({ reps: 15, time: 90, weight: null });
+});
+
+test('reps turned on by hand stay after Weight is added and the name changes', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await tap('Weight');
+  await tap('Reps');
+  await type('Reps', '15');
+  await tap('Weight');
+  await type('Weight (lb)', '25');
+
+  await type('Exercise', 'Bike');
+  await tap('Weight');
+
+  expectChips('Reps', 'Calories');
+  expect(field('Reps')).toHaveDisplayValue('15');
+});
+
+test('reps typed beside a blank weight stay under a name without Weight', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Reps', '15');
+
+  await type('Exercise', 'Bike');
+
+  expectChips('Reps', 'Calories');
+  expect(field('Reps')).toHaveDisplayValue('15');
+});
+
+test("Save uses a known exercise's ranking", async () => {
+  storeRow();
+  await openForm();
+  await type('Exercise', 'Row');
+  await tap('Weight');
+  await type('Time', '125');
+
+  await tap('Save');
+
+  expect(stored()[0]!.entries).toHaveLength(2);
+});

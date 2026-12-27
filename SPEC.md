@@ -66,7 +66,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - The form opens with Weight and Reps on
 - Turning Weight off also turns off the Reps it turned on. Reps turned on by hand stays on
 - If Weight is on but left blank, the automatic 1 rep is not saved, unless the exercise is ranked by reps
-- Remember each exercise's chosen measures. When the name is a known exercise's, typed or picked from the suggestions, its last used measures replace the ones that were on. A measure with a value already typed stays on, and can still be turned off. Remembered Reps with Weight counts as the Reps that Weight turned on
+- Remember each exercise's chosen measures. When the name is a known exercise's, typed or picked from the suggestions, its last used measures replace the ones that were on. A measure with a value already typed stays on, and can still be turned off. A measure you typed in and then turned off stays off when the name changes, unless the exercise is ranked by it. Remembered Reps with Weight counts as the Reps that Weight turned on
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
 - Entries that are not bests are still saved
 

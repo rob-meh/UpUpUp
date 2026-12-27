@@ -59,23 +59,21 @@ export function rememberedMeasures(last: readonly Measure[]): Measure[] {
 }
 
 /**
- * The measures for a name that now means another exercise: `base`, plus those on now that have a
- * value typed, so nothing typed is hidden. Typed reps don't count while Weight turned Reps on and
- * stays on.
+ * The measures for a name that now means another exercise: `base`, plus the user's `own` that have
+ * a value typed, so nothing typed is hidden. `on` is every measure that was on.
  */
 export function keepTyped(
   base: readonly Measure[],
+  own: readonly Measure[],
   on: readonly Measure[],
   typed: Pick<NewPrFields, Measure>,
 ): Measure[] {
   const kept = [...base];
-  for (const measure of on) {
-    if (measure !== 'reps' && typed[measure].trim() !== '' && !kept.includes(measure)) {
-      kept.push(measure);
-    }
+  for (const measure of own) {
+    if (typed[measure]?.trim() && !kept.includes(measure)) kept.push(measure);
   }
-  const fromWeight = on.includes('weight') && kept.includes('weight');
-  if (on.includes('reps') && typed.reps?.trim() && !fromWeight) {
+  // Reps typed into the field Weight added would be hidden if Weight doesn't come along.
+  if (on.includes('reps') && typed.reps?.trim() && !kept.includes('weight')) {
     if (!kept.includes('reps')) kept.push('reps');
   }
   return kept;
