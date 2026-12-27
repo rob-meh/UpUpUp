@@ -3,16 +3,22 @@
 // order, and have the last tap saved even if the app is swiped away at once.
 import Storage from 'expo-sqlite/kv-store';
 
-import { parseTally, serializeTally, type TallyState } from './tallyLogic';
+import { createTally, parseTally, serializeTally, type TallyState } from './tallyLogic';
 
 const KEY = 'counter.tally';
 
 /** The saved tally, or a new one when nothing usable is saved or it can't be read. */
 export function loadTally(): TallyState {
+  const read = () => parseTally(Storage.getItemSync(KEY));
   try {
-    return parseTally(Storage.getItemSync(KEY));
+    return read();
   } catch {
-    return parseTally(null);
+    // Once more: giving up shows zero, and the next tap would save over the real tally.
+    try {
+      return read();
+    } catch {
+      return createTally();
+    }
   }
 }
 

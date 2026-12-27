@@ -21,8 +21,9 @@ export function Tally() {
   // Typing has already set the step, so closing the field is all there is to do.
   const closeField = () => setStepBefore(null);
 
-  // Saves after the screen redraws, so a tap shows without waiting for the write. Nothing is
-  // written until something changes, so a failed read doesn't replace the saved tally with zero.
+  // A tap is saved before the new count shows, so closing the app right away can't lose it. It is
+  // one small write. Opening the screen writes nothing: if the saved tally couldn't be read, it is
+  // left alone until the next tap, which saves over it.
   useEffect(() => {
     if (tally !== loaded) saveTally(tally);
   }, [tally, loaded]);

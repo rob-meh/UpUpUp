@@ -21,7 +21,14 @@ test('a saved tally loads back', () => {
   expect(loadTally()).toEqual(tally);
 });
 
-test('a failed read gives a new tally', () => {
+test('a read that fails once is tried again', () => {
+  saveTally(tally);
+  jest.spyOn(Storage, 'getItemSync').mockImplementationOnce(broken);
+
+  expect(loadTally()).toEqual(tally);
+});
+
+test('a read that keeps failing gives a new tally', () => {
   saveTally(tally);
   jest.spyOn(Storage, 'getItemSync').mockImplementation(broken);
 
