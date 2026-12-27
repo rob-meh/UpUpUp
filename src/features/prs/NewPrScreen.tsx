@@ -22,6 +22,8 @@ const LABELS: Record<Measure, string> = {
   distance: 'Distance',
 };
 const UNITS: readonly DistanceUnit[] = ['m', 'km', 'mi'];
+// What VoiceOver reads for a unit chip.
+const UNIT_NAMES: Record<DistanceUnit, string> = { m: 'meters', km: 'kilometers', mi: 'miles' };
 
 /** The ranking of the exercise with this name, or null if the name is new. */
 const rankingOf = (name: string) => findExercise(openAppDatabase(), name)?.ranking ?? null;
@@ -48,10 +50,17 @@ export function NewPrScreen() {
   const shownTime = formatTimeDigits(time);
 
   function toggle(measure: Measure) {
-    setChosen(toggleMeasure(chosen, measure));
+    setChosen((before) => toggleMeasure(before, measure));
     // A Reps field left blank is as good as untouched, so Weight fills it in again. Its blur
     // may not have happened: a chip tap leaves the keyboard open.
     setReps((typed) => typed || null);
+  }
+
+  // Typing in a locked field makes its measure the user's own choice, so the field and what was
+  // typed stay if the name changes and the lock goes.
+  function keep(measure: Measure) {
+    if (measure !== known?.measure) return;
+    setChosen((before) => (before.includes(measure) ? before : [...before, measure]));
   }
 
   // So that typing replaces the number. `selectTextOnFocus` doesn't work for a tap on iOS, and
@@ -114,7 +123,10 @@ export function NewPrScreen() {
                 <TextField
                   label="Weight (lb)"
                   value={weight}
-                  onChangeText={setWeight}
+                  onChangeText={(text) => {
+                    setWeight(text);
+                    keep('weight');
+                  }}
                   keyboardType="decimal-pad"
                   maxLength={6}
                 />
@@ -126,7 +138,10 @@ export function NewPrScreen() {
                   label="Reps"
                   ref={repsInput}
                   value={shownReps}
-                  onChangeText={setReps}
+                  onChangeText={(text) => {
+                    setReps(text);
+                    keep('reps');
+                  }}
                   onFocus={selectReps}
                   // Reps are never blank while Weight is on (SPEC.md 4.3).
                   onBlur={() => setReps((typed) => typed || null)}
@@ -140,7 +155,10 @@ export function NewPrScreen() {
                 <TextField
                   label="Time"
                   value={shownTime}
-                  onChangeText={(text) => setTime(typeTime(time, text))}
+                  onChangeText={(text) => {
+                    setTime(typeTime(time, text));
+                    keep('time');
+                  }}
                   // Digits fill in from the right, so the cursor stays at the end.
                   selection={{ start: shownTime.length, end: shownTime.length }}
                   keyboardType="number-pad"
@@ -152,7 +170,10 @@ export function NewPrScreen() {
                 <TextField
                   label="Calories"
                   value={calories}
-                  onChangeText={setCalories}
+                  onChangeText={(text) => {
+                    setCalories(text);
+                    keep('calories');
+                  }}
                   keyboardType="number-pad"
                   maxLength={5}
                 />
@@ -163,7 +184,10 @@ export function NewPrScreen() {
                 <TextField
                   label="Distance"
                   value={distance}
-                  onChangeText={setDistance}
+                  onChangeText={(text) => {
+                    setDistance(text);
+                    keep('distance');
+                  }}
                   keyboardType="decimal-pad"
                   maxLength={8}
                 />
@@ -172,6 +196,7 @@ export function NewPrScreen() {
                     <Chip
                       key={unit}
                       label={unit}
+                      accessibilityLabel={UNIT_NAMES[unit]}
                       selected={unit === distanceUnit}
                       onPress={() => setDistanceUnit(unit)}
                     />

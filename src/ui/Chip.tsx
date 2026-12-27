@@ -7,12 +7,15 @@ type Props = {
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
+  /** What VoiceOver reads, if the label is too short to make sense aloud. */
+  accessibilityLabel?: string;
 };
 
-export function Chip({ label, selected, onPress, disabled = false }: Props) {
+export function Chip({ label, selected, onPress, disabled = false, accessibilityLabel }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}

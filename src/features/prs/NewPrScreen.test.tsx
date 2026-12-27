@@ -248,9 +248,9 @@ test('saves a time over a distance in the chosen unit', async () => {
   await tap('Weight');
   await tap('Time');
   await tap('Distance');
-  expect(chip('m')).toBeSelected();
+  expect(chip('meters')).toBeSelected();
   await type('Distance', '2');
-  await tap('km');
+  await tap('kilometers');
   expect(button('Save')).toBeDisabled();
   await type('Time', '475');
   expect(button('Save')).toBeDisabled();
@@ -270,14 +270,71 @@ test('a known exercise locks its ranked measure on while its name is typed', asy
   expect(chip('Time')).toBeSelected();
   expect(chip('Time')).toBeDisabled();
   expect(field('Time')).toBeOnTheScreen();
-  // Weight is on but blank, and isn't needed.
-  await type('Time', '125');
-  expect(button('Save')).toBeEnabled();
-
+  // Nothing is typed in it, so it goes off with the name.
   await type('Exercise', 'Rowing');
   expect(chip('Time')).not.toBeSelected();
   expect(screen.queryByLabelText('Time')).toBeNull();
   expect(button('Save')).toBeDisabled();
+});
+
+test('a value typed in a locked field stays when the name changes', async () => {
+  storeRow();
+  await openForm();
+  await type('Exercise', 'Row');
+  await tap('Weight');
+  await tap('Distance');
+  await type('Distance', '500');
+  await type('Time', '134');
+
+  await type('Exercise', 'Row Erg');
+  expect(field('Time')).toHaveDisplayValue('1:34');
+  expect(chip('Time')).toBeEnabled();
+  await tap('Save');
+
+  const added = stored().find((exercise) => exercise.name === 'Row Erg')!;
+  expect(added.ranking.measure).toBe('time');
+  expect(added.entries[0]).toMatchObject({ distance: 500, time: 94 });
+});
+
+test('reps typed for a reps exercise stay when the name changes', async () => {
+  await openForm();
+  await type('Exercise', 'Pull-up');
+  await tap('Weight');
+  await tap('Reps');
+  await type('Reps', '12');
+  await tap('Save');
+  await tap('+ New PR');
+
+  // Reps is on because of Weight when it is typed, then only because of the lock.
+  await type('Exercise', 'Pull-up');
+  await type('Reps', '15');
+  await tap('Weight');
+  await type('Exercise', 'Pull-ups');
+
+  expect(field('Reps')).toHaveDisplayValue('15');
+});
+
+test('saves calories, and ranks a calories-only exercise by them', async () => {
+  await openForm();
+  await type('Exercise', 'Bike');
+  await tap('Weight');
+  await tap('Calories');
+  await type('Calories', '42');
+
+  await tap('Save');
+
+  expect(screen.getByText('42 cal')).toBeOnTheScreen();
+  expect(stored()[0]!.ranking.measure).toBe('calories');
+  expect(stored()[0]!.entries[0]).toMatchObject({ calories: 42, distance: null, reps: null });
+});
+
+test('two chip taps at once both count', async () => {
+  await openForm();
+
+  await tapAtOnce('Time', 'Distance');
+
+  expect(chip('Time')).toBeSelected();
+  expect(chip('Distance')).toBeSelected();
 });
 
 test('a blank weight does not save the automatic rep', async () => {
