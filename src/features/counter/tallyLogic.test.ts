@@ -1,4 +1,4 @@
-import { addStep, createTally, selectStep, STEPS } from './tally';
+import { addStep, createTally, selectStep, STEPS } from './tallyLogic';
 
 test('starts at zero with a step of 1', () => {
   expect(createTally()).toEqual({ count: 0, step: 1 });

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { MainButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { colors, sizes } from '../../ui/theme';
-import { addStep, createTally, selectStep, STEPS } from './tally';
+import { addStep, createTally, selectStep, STEPS } from './tallyLogic';
 
 export function Tally() {
   const [tally, setTally] = useState(createTally);
@@ -29,6 +29,7 @@ export function Tally() {
           <Chip
             key={step}
             label={String(step)}
+            accessibilityLabel={`Add ${step} per tap`}
             selected={tally.step === step}
             onPress={() => setTally((current) => selectStep(current, step))}
             style={styles.step}

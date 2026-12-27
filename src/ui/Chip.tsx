@@ -9,12 +9,22 @@ type Props = {
   disabled?: boolean;
   /** Changes the chip's size or how it shares a row. */
   style?: StyleProp<ViewStyle>;
+  /** What VoiceOver reads instead of the label. */
+  accessibilityLabel?: string;
 };
 
-export function Chip({ label, selected, onPress, disabled = false, style }: Props) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  disabled = false,
+  style,
+  accessibilityLabel,
+}: Props) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
