@@ -59,8 +59,9 @@ export function NewPrScreen() {
   const [editing] = useState(() =>
     start?.entries.find((entry) => String(entry.id) === params.entry),
   );
-  // Asked to edit an entry that isn't there: that must not turn into a New PR.
-  const missing = params.entry !== undefined && !editing;
+  // Asked to edit an entry that isn't there: that must not turn into a New PR. Read once, like
+  // `editing`: a second `navigate` can change the params of a form that is already open.
+  const [missing] = useState(() => params.entry !== undefined && !editing);
   const [initial] = useState(() =>
     start && editing ? fieldsFromEntry(start.name, editing) : null,
   );

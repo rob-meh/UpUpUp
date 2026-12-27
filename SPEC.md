@@ -72,6 +72,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
 - When editing an entry, the chips on are the measures it has values for. Turning a chip off removes that value on Save, without confirmation
 - Editing an entry doesn't change the measures remembered for the next New PR
+- An entry dated after today, because the phone has since moved west, keeps its date when edited
 - Entries that are not bests are still saved
 
 Entering values:

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import { openAppDatabase } from '../../db/database';
@@ -91,7 +92,18 @@ test('Save updates the entry, the bests and the list order', async () => {
 
 test('Save without a change keeps everything but the time saved', async () => {
   // Listed first when dated after today, as it is after a move west.
-  const { entryId } = store('Row', { date: '2026-03-12', weight: 187.5, reps: 1 }, 1000);
+  // Every value, with reps that aren't 1 and a unit that isn't metres, as neither is filled in.
+  const every: Partial<NewEntry> = {
+    date: '2026-03-12',
+    weight: 187.5,
+    reps: 5,
+    time: 3900,
+    calories: 12,
+    distance: 1.25,
+    distanceUnit: 'km',
+    notes: 'belt',
+  };
+  const { entryId } = store('Row', every, 1000);
   store('Row', { weight: 100, reps: 1 }, 2000);
   const before = rows();
   await renderRouter('./src/app');
@@ -143,16 +155,36 @@ test('turning a chip off removes its value on Save', async () => {
 
 test.each([
   ['an unknown entry', (exercise: number) => `exercise=${exercise}&entry=99`],
-  ["another exercise's entry", (exercise: number, entry: number) => `exercise=99&entry=${entry}`],
+  ['an unknown exercise', (_: number, entry: number) => `exercise=99&entry=${entry}`],
+  [
+    "another exercise's entry",
+    (_: number, entry: number, other: number) => `exercise=${other}&entry=${entry}`,
+  ],
   ['no exercise', (_: number, entry: number) => `entry=${entry}`],
 ])('%s goes to the list instead of a New PR', async (_, query) => {
   const { exerciseId, entryId } = store('Bench Press', { weight: 185, reps: 1 }, 1000);
+  const other = store('Deadlift', { weight: 405, reps: 1 }, 2000);
 
   const app = await renderRouter('./src/app', {
-    initialUrl: `/new-pr?${query(exerciseId, entryId)}`,
+    initialUrl: `/new-pr?${query(exerciseId, entryId, other.exerciseId)}`,
   });
   await act(() => jest.runOnlyPendingTimers());
 
   expect(app.getPathname()).toBe('/');
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+});
+
+test('New PR followed at once by a history row leaves the New PR form open', async () => {
+  const { exerciseId, entryId } = store('Bench Press', { weight: 185, reps: 1 }, 1000);
+  const app = await renderRouter('./src/app', { initialUrl: `/exercise/${exerciseId}` });
+  const params = { exercise: String(exerciseId) };
+
+  // What the two taps do, the second before the form has covered the screen.
+  await act(() => router.navigate({ pathname: '/new-pr', params }));
+  await act(() =>
+    router.navigate({ pathname: '/new-pr', params: { ...params, entry: String(entryId) } }),
+  );
+
+  expect(app.getPathname()).toBe('/new-pr');
+  expect(screen.getByRole('header', { name: 'New PR' })).toBeOnTheScreen();
 });
