@@ -5,7 +5,8 @@ import { colors, sizes } from './theme';
 
 type Props = { label: string; onPress: () => void; disabled?: boolean };
 
-export function MainButton({ label, onPress, disabled = false }: Props) {
+// `big` is for a button that fills much of the screen, like Tally's +N.
+export function MainButton({ label, onPress, disabled = false, big }: Props & { big?: boolean }) {
   function handlePress() {
     // Not awaited: the tap must not wait for the vibration, and a phone that
     // can't vibrate is not an error worth showing.
@@ -13,21 +14,35 @@ export function MainButton({ label, onPress, disabled = false }: Props) {
     onPress();
   }
 
-  return <Button label={label} onPress={handlePress} disabled={disabled} main />;
+  return <Button label={label} onPress={handlePress} disabled={disabled} big={big} main />;
 }
 
 export function SecondaryButton({
   label,
   onPress,
   disabled = false,
+  heavy,
   minHeight,
-}: Props & { minHeight?: number }) {
-  return <Button label={label} onPress={onPress} disabled={disabled} minHeight={minHeight} />;
+}: Props & { heavy?: boolean; minHeight?: number }) {
+  return (
+    <Button
+      label={label}
+      onPress={onPress}
+      disabled={disabled}
+      heavy={heavy}
+      minHeight={minHeight}
+    />
+  );
 }
 
-type ButtonProps = Props & { main?: boolean; minHeight?: number };
+type ButtonProps = Props & {
+  main?: boolean;
+  big?: boolean;
+  heavy?: boolean;
+  minHeight?: number;
+};
 
-function Button({ label, onPress, disabled, main, minHeight }: ButtonProps) {
+function Button({ label, onPress, disabled, main, big, heavy, minHeight }: ButtonProps) {
   return (
     // Pressable is React Native's bare touchable: it has no look of its own.
     <Pressable
@@ -39,11 +54,23 @@ function Button({ label, onPress, disabled, main, minHeight }: ButtonProps) {
       style={[
         styles.button,
         main ? styles.main : styles.secondary,
+        big && styles.big,
         minHeight !== undefined && { minHeight },
         disabled && styles.disabled,
       ]}
     >
-      <Text style={[styles.label, main ? styles.mainLabel : styles.secondaryLabel]}>{label}</Text>
+      <Text
+        // A big label is large already; scaled up further it wouldn't fit.
+        allowFontScaling={!big}
+        style={[
+          styles.label,
+          main ? styles.mainLabel : styles.secondaryLabel,
+          big && styles.bigLabel,
+          heavy && styles.heavyLabel,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -57,6 +84,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  big: { minHeight: sizes.bigButton.height },
+  bigLabel: { fontSize: sizes.bigButton.fontSize, fontWeight: sizes.bigButton.fontWeight },
+  heavyLabel: { fontWeight: sizes.mainButton.heavyFontWeight },
   main: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.surface },
   disabled: { opacity: sizes.disabledOpacity },
