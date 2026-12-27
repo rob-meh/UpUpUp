@@ -17,6 +17,8 @@ const fields: NewPrFields = {
   calories: '',
   distance: '',
   distanceUnit: 'm',
+  date: null,
+  notes: '',
 };
 const now = new Date(2026, 2, 1, 23, 59);
 const byTime: Ranking = { measure: 'time', timeDirection: 'longer' };
@@ -125,4 +127,20 @@ test('the automatic rep is not saved without a weight', () => {
   // Unless reps is what the exercise is ranked by.
   const byReps: Ranking = { measure: 'reps', timeDirection: 'faster' };
   expect(save({ weight: '' }, byReps)?.entry.reps).toBe(1);
+});
+
+test.each([
+  [null, '2026-03-01'],
+  ['2026-02-20', '2026-02-20'],
+  ['2026-03-02', '2026-03-01'],
+])('a date of %p is saved as %s', (date, saved) => {
+  expect(save({ date })!.entry.date).toBe(saved);
+});
+
+test.each([
+  ['', null],
+  ['  ', null],
+  [' Belt on ', 'Belt on'],
+])('notes of %p are saved as %p', (notes, saved) => {
+  expect(save({ notes })!.entry.notes).toBe(saved);
 });
