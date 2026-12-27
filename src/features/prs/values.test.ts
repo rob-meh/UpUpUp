@@ -16,16 +16,36 @@ describe('weights', () => {
     ['315.', 315],
     ['.5', 0.5],
     [' 225 ', 225],
+    ['187,5', 187.5],
+    [' 187,5 ', 187.5],
+    ['315,', 315],
+    [',5', 0.5],
   ])('reads %p', (text, pounds) => {
     expect(parseWeight(text)).toBe(pounds);
   });
 
-  test.each(['', '.', '0', '0.0', '-5', '187.55', '187,5', '1.2.3', '1e3', 'abc'])(
-    'rejects %p',
-    (text) => {
-      expect(parseWeight(text)).toBeNull();
-    },
-  );
+  test.each([
+    '',
+    '.',
+    ',',
+    '0',
+    '0.0',
+    '0,0',
+    '-5',
+    '187.55',
+    '187,55',
+    '1,000',
+    '1.000',
+    '1,234.5',
+    '1.234,5',
+    '1.2.3',
+    '1,2,3',
+    '1,,5',
+    '1e3',
+    'abc',
+  ])('rejects %p', (text) => {
+    expect(parseWeight(text)).toBeNull();
+  });
 
   test('rejects a number too large to hold', () => {
     expect(parseWeight('9'.repeat(400))).toBeNull();
@@ -93,11 +113,28 @@ describe('distances', () => {
     ['500', 500],
     ['1.5', 1.5],
     ['26.22', 26.22],
+    ['1,5', 1.5],
+    ['26,22', 26.22],
   ])('reads %p', (text, value) => {
     expect(parseDistance(text)).toBe(value);
   });
 
-  test.each(['', '0', '0.00', '-1', '26.219', '1,5', '5 km', 'abc'])('rejects %p', (text) => {
+  test.each([
+    '',
+    ',',
+    '0',
+    '0.00',
+    '-1',
+    '26.219',
+    '1,000',
+    '1.000',
+    '1,234.5',
+    '1.234,5',
+    '1,2,3',
+    '1,,5',
+    '5 km',
+    'abc',
+  ])('rejects %p', (text) => {
     expect(parseDistance(text)).toBeNull();
   });
 

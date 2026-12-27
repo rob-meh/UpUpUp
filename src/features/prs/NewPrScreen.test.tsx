@@ -949,3 +949,17 @@ test('picked Reps and its number follow the name to a known exercise', async () 
   expect(chip('Reps')).toBeSelected();
   expect(field('Reps')).toHaveDisplayValue('12');
 });
+
+test('a comma is the decimal point in weight and distance', async () => {
+  await openForm();
+  await fill('Sled', '187,5');
+  await tap('Distance');
+  await type('Distance', '1,000');
+  expect(button('Save')).toBeDisabled();
+  await type('Distance', '1,5');
+
+  await tap('Save');
+
+  expect(screen.getAllByText('187.5 lb × 1').length).toBeGreaterThan(0);
+  expect(stored()[0]!.entries[0]).toMatchObject({ weight: 187.5, distance: 1.5 });
+});

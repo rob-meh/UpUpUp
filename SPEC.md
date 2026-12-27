@@ -78,6 +78,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Entries that are not bests are still saved
 
 Entering values:
+- **Decimals:** in weight and distance a comma counts as the decimal point (`187,5` is 187.5), never as a thousands separator, so `1,000` is not accepted
 - **Weight:** lb, up to one decimal place. Show whole numbers without a decimal (`315`, `187.5`). Zero is not allowed
 - **Time:** type digits only and they fill in from the right: `432` → `4:32`, `10500` → `1:05:00`. Whole seconds. Zero and impossible times are not allowed: seconds over 59 (`4:75`), or minutes over 59 when there are hours (`1:75:00`)
 - **Reps and calories:** whole numbers. Zero is not allowed
@@ -157,7 +158,9 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 - If not exact, show the closest weight below and say so: "Closest below: 225 lb"
 - If the target is below the bar weight, say so and show the empty bar: "Below the 45 lb bar" (naming the current bar)
 - Targets go up to 1,000 lb, with up to one decimal place. Above that, show the empty bar and say "More than the bar can hold"
+- A comma works as the decimal point
 - Erasing the target box keeps the current plates
+- VoiceOver reads the message once typing pauses, not at every keystroke
 
 | Target | Bar | Per side | Result |
 |---|---|---|---|
@@ -194,19 +197,7 @@ Using both together:
 - GitHub Actions: publish an Expo Go preview of every pull request, and of `main` on merge
 - Expo Router; one folder per feature; logic separate from screens
 - Unit tests for ranking, plate math and migrations
-- One issue per branch and pull request; Claude never merges
-- Ask before adding a dependency
-- Track work in GitHub Issues with a "v1" milestone
-
-### 8.1 Working in small increments (also in CLAUDE.md)
-- **Never build the whole app, or a whole feature, in one go**
-- One issue per session: start a fresh session for the next one
-- Each issue is one small, testable change with its own acceptance criteria. If it covers more than one behaviour or screen, split it first
-- Before coding, post a short plan and wait for approval
-- Stay within the issue. Log anything else you notice as a new issue
-- When the pull request is open, **stop**. Do not start the next issue
-- If a session gets long before the work is done, record what is done and what is left on the issue, then stop
-- Each issue must make sense to a new session from the issue, SPEC.md and CLAUDE.md alone
+- How work is planned, reviewed and merged, and when to ask: see [CLAUDE.md](CLAUDE.md)
 
 ## 9. Done means
 - [ ] A PR can be added, edited and deleted, and survives restarting the app
