@@ -93,6 +93,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', flexWrap: 'wrap', gap: sizes.plates.gap },
   target: {
     flexGrow: 1,
+    // A fixed starting width, so wrapping doesn't depend on what is in the box.
+    flexBasis: sizes.plates.targetMinWidth,
     // Narrower than this and the bar buttons move to their own line (large text).
     minWidth: sizes.plates.targetMinWidth,
     minHeight: sizes.plates.bar.height,

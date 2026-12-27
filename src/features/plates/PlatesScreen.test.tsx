@@ -314,3 +314,24 @@ test('the keyboard closes on a drag or a tap on empty space', async () => {
   expect(scroll).toHaveProp('keyboardDismissMode', 'on-drag');
   expect(box()).toHaveProp('keyboardType', 'decimal-pad');
 });
+
+test('a typed target uses the chosen bar', async () => {
+  await open();
+  await chooseBar(35);
+
+  await type('1', '13', '135');
+
+  expect(total()).toHaveTextContent('135 lb');
+  expectCounts({ 45: 1, 5: 1 });
+  expect(message()).toHaveTextContent('');
+});
+
+test('erasing a heavy target keeps its plates', async () => {
+  await open();
+  await type('4', '49', '495');
+
+  await type('49', '4', '');
+
+  expect(total()).toHaveTextContent('495 lb');
+  expectCounts({ 45: 5 });
+});

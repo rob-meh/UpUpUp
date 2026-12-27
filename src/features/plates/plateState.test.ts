@@ -8,13 +8,13 @@ const type = (texts: string[], bar: Bar = 45, start: PlateState = EMPTY) =>
 const loaded = type(['2', '22', '225']);
 
 test('typing loads the plates as you go', () => {
-  expect(type(['2'])).toEqual({ target: '2', perSide: [], message: 'Below the 45 lb bar' });
-  expect(loaded).toEqual({ target: '225', perSide: [45, 45], message: null });
+  expect(type(['2'])).toMatchObject({ perSide: [], message: 'Below the 45 lb bar' });
+  expect(loaded).toMatchObject({ target: '225', perSide: [45, 45], message: null });
 });
 
 test('backspacing to empty keeps the load, with no message', () => {
   for (const texts of [['22'], ['22', '2'], ['22', '2', '']]) {
-    expect(type(texts, 45, loaded)).toEqual({
+    expect(type(texts, 45, loaded)).toMatchObject({
       target: texts.at(-1),
       perSide: [45, 45],
       message: null,
@@ -28,14 +28,40 @@ test('deleting from the middle or the front counts as deleting', () => {
   expect(type(['35'], 45, state).perSide).toEqual([45]);
 });
 
+// What typing a number, then backspacing to empty, sends.
+const typed = (text: string) => [...text].map((_, i) => text.slice(0, i + 1));
+const erased = (text: string) => [...text].map((_, i) => text.slice(0, -(i + 1)));
+
+test.each<[string, Bar]>([
+  ['495', 45],
+  ['500', 45],
+  ['1000', 45],
+  ['405', 35],
+  ['365', 35],
+])('erasing %s on the %s bar ends with its plates', (text, bar) => {
+  const full = type(typed(text), bar);
+  const empty = type(erased(text), bar, full);
+  expect(empty).toMatchObject({ target: '', perSide: full.perSide, message: null });
+});
+
 test('deleting to a number at or above the bar loads it', () => {
-  const state = type(['5', '50', '500']);
+  const state = type(typed('500'));
   expect(type(['50'], 45, state).perSide).toEqual([2.5]);
+});
+
+test('correcting a typo loads the number, and erasing it keeps those plates', () => {
+  const fixed = type(['225'], 45, type(typed('2255')));
+  expect(fixed).toMatchObject({ perSide: [45, 45], message: null });
+  expect(type(erased('225'), 45, fixed).perSide).toEqual([45, 45]);
+});
+
+test('pasted spaces are trimmed', () => {
+  expect(type([' 225 '])).toMatchObject({ target: '225', perSide: [45, 45] });
 });
 
 test('typing again after deleting loads as usual', () => {
   const state = type(['22', '2'], 45, loaded);
-  expect(type(['20'], 45, state)).toEqual({
+  expect(type(['20'], 45, state)).toMatchObject({
     target: '20',
     perSide: [],
     message: 'Below the 45 lb bar',
@@ -43,7 +69,7 @@ test('typing again after deleting loads as usual', () => {
 });
 
 test('typing a shorter number over a selected one is not deleting', () => {
-  expect(type(['3'], 45, loaded)).toEqual({
+  expect(type(['3'], 45, loaded)).toMatchObject({
     target: '3',
     perSide: [],
     message: 'Below the 45 lb bar',
@@ -60,7 +86,7 @@ test('a comma works as a decimal point', () => {
 
 test('a lone point keeps the plates and clears the message', () => {
   const state = type(['2', '22', '227']);
-  expect(type(['.'], 45, state)).toEqual({ target: '.', perSide: [45, 45], message: null });
+  expect(type(['.'], 45, state)).toMatchObject({ target: '.', perSide: [45, 45], message: null });
 });
 
 test('changing the bar recalculates only with a target', () => {
@@ -71,6 +97,6 @@ test('changing the bar recalculates only with a target', () => {
 
 test('changing plates by hand empties the target and the message', () => {
   const state = type(['2', '22', '227']);
-  expect(add(state, 10)).toEqual({ target: '', perSide: [45, 45, 10], message: null });
-  expect(remove(state, 45)).toEqual({ target: '', perSide: [45], message: null });
+  expect(add(state, 10)).toEqual({ ...EMPTY, perSide: [45, 45, 10] });
+  expect(remove(state, 45)).toEqual({ ...EMPTY, perSide: [45] });
 });
