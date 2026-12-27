@@ -136,6 +136,18 @@ test('Reset stops asking after 3 seconds', async () => {
   expect(count()).toHaveTextContent('1', { exact: true });
 });
 
+test('a cancelled Reset does not cut the next one short', async () => {
+  await openArmed();
+  await wait(2000);
+  await tap(screen.getByRole('header', { name: 'Counter' }));
+  await tap(button('Reset'));
+
+  // The first 3 seconds are up by now.
+  await wait(1000);
+
+  expect(button('Tap to confirm')).toBeOnTheScreen();
+});
+
 test.each([
   ['the add button', () => button('+1')],
   ['a step chip', () => chip('5')],
