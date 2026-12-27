@@ -28,6 +28,9 @@ export type NewPrFields = {
   calories: string;
   distance: string;
   distanceUnit: DistanceUnit;
+  /** `YYYY-MM-DD` as picked, or null for today. */
+  date: string | null;
+  notes: string;
 };
 
 /**
@@ -56,6 +59,11 @@ export function defaultRanking(on: readonly Measure[]): Ranking | null {
 
 export function repsText(reps: string | null, on: readonly Measure[]): string {
   return reps ?? (on.includes('weight') ? '1' : '');
+}
+
+/** The day an entry gets. Never after today, even if the phone's time zone moved since the pick. */
+export function entryDate(picked: string | null, today: string): string {
+  return picked !== null && picked < today ? picked : today;
 }
 
 /** The time digits after an edit of the formatted time. A seventh digit is ignored. */
@@ -90,14 +98,14 @@ export function toSave(fields: NewPrFields, known: Ranking | null, now: Date): S
   const automatic = fields.reps === null && weight === null && ranking.measure !== 'reps';
   const distance = read('distance', fields.distance, parseDistance);
   const entry = {
-    date: localDate(now),
+    date: entryDate(fields.date, localDate(now)),
     weight,
     reps: automatic ? null : read('reps', reps, parseCount),
     time: read('time', fields.time, parseTimeDigits),
     calories: read('calories', fields.calories, parseCount),
     distance,
     distanceUnit: distance === null ? null : fields.distanceUnit,
-    notes: null,
+    notes: fields.notes.trim() || null,
   };
   if (invalid || entry[ranking.measure] === null) return null;
 

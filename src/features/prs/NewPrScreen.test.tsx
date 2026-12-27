@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
-import { TextInput } from 'react-native';
+import { Keyboard, ScrollView, TextInput } from 'react-native';
 
 import { openAppDatabase } from '../../db/database';
 import { loadExercises, saveEntry } from './store';
@@ -25,7 +25,11 @@ const setSelection = jest.fn();
 Object.assign(TextInput.prototype, { setSelection });
 
 // The tests in a file share one database.
-beforeEach(() => openAppDatabase().execSync('DELETE FROM entries; DELETE FROM exercises'));
+beforeEach(() => {
+  openAppDatabase().execSync('DELETE FROM entries; DELETE FROM exercises');
+  // `renderRouter` also does this, too late for a test that sets the time first.
+  jest.useFakeTimers();
+});
 
 async function openForm() {
   const app = await renderRouter('./src/app');
@@ -84,16 +88,33 @@ test('Save stores the entry and the list shows it', async () => {
   expect(row.getByText('315 lb × 1')).toBeOnTheScreen();
 });
 
-test('the date is the day Save is tapped', async () => {
-  await openForm();
+test('a form left open past midnight moves to the new day, and saves it', async () => {
   jest.setSystemTime(new Date(2026, 2, 1, 23, 59));
+  await openForm();
   await fill('Back Squat', '315');
-  // Past midnight, with the form already filled in.
+  await tap('Date');
+
   jest.setSystemTime(new Date(2026, 2, 2, 0, 1));
+  await act(() => jest.advanceTimersByTime(1000));
 
-  await fireEvent.press(button('Save'));
-
+  expect(dateText()).toBe('Today, Mar 2, 2026');
+  expect(screen.getByTestId('date-picker').props.maximumDate).toBe(
+    new Date(2026, 2, 2, 23, 59, 59, 999).getTime(),
+  );
+  await tap('Save');
   expect(stored()[0]!.entries[0]!.date).toBe('2026-03-02');
+});
+
+test('Save just after midnight, before the form catches up, saves the day shown', async () => {
+  jest.setSystemTime(new Date(2026, 2, 1, 23, 59));
+  await openForm();
+  await fill('Back Squat', '315');
+
+  jest.setSystemTime(new Date(2026, 2, 2, 0, 0));
+  expect(dateText()).toBe('Today, Mar 1, 2026');
+  await tap('Save');
+
+  expect(stored()[0]!.entries[0]!.date).toBe('2026-03-01');
 });
 
 test('Cancel saves nothing', async () => {
@@ -363,4 +384,98 @@ test('a known weight exercise turns Weight and a filled-in Reps on', async () =>
 
   expect(chip('Weight')).toBeDisabled();
   expect(field('Reps')).toHaveDisplayValue('1');
+});
+
+const dateText = () => field('Date').props.accessibilityValue.text;
+/** What the iPhone calendar sends when a day is picked. */
+const pick = (date: Date) =>
+  fireEvent(screen.getByTestId('date-picker'), 'change', {
+    nativeEvent: { timestamp: date.getTime(), utcOffset: 0 },
+  });
+
+test.each([
+  [new Date(2026, 11, 31, 23, 59), 'Today, Dec 31, 2026', '2026-12-31'],
+  [new Date(2027, 0, 1, 0, 1), 'Today, Jan 1, 2027', '2027-01-01'],
+])('at %s the date is that local day', async (now, label, date) => {
+  jest.setSystemTime(now);
+  await openForm();
+  expect(dateText()).toBe(label);
+
+  await fill('Back Squat', '315');
+  await tap('Save');
+
+  expect(stored()[0]!.entries[0]!.date).toBe(date);
+});
+
+test('Date opens the calendar, up to the end of today, and closes it', async () => {
+  jest.setSystemTime(new Date(2026, 2, 1, 9, 0));
+  await openForm();
+  expect(screen.queryByTestId('date-picker')).toBeNull();
+
+  await tap('Date');
+  expect(screen.getByTestId('date-picker').props.maximumDate).toBe(
+    new Date(2026, 2, 1, 23, 59, 59, 999).getTime(),
+  );
+  await tap('Date');
+
+  expect(screen.queryByTestId('date-picker')).toBeNull();
+});
+
+test('a day picked late in the evening is saved as that local day', async () => {
+  jest.setSystemTime(new Date(2026, 2, 10, 9, 0));
+  await openForm();
+  await tap('Date');
+
+  // Already the 6th in UTC.
+  await pick(new Date(2026, 2, 5, 23, 30));
+  expect(dateText()).toBe('Mar 5, 2026');
+  expect(screen.getByTestId('date-picker').props).toMatchObject({
+    date: new Date(2026, 2, 5, 12).getTime(),
+    maximumDate: new Date(2026, 2, 10, 23, 59, 59, 999).getTime(),
+  });
+  await fill('Back Squat', '315');
+  await tap('Save');
+
+  expect(stored()[0]!.entries[0]!.date).toBe('2026-03-05');
+});
+
+test('opening the calendar closes the keyboard and scrolls to it', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  const scrollToEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd');
+  await openForm();
+
+  await tap('Date');
+  expect(dismiss).toHaveBeenCalled();
+  await fireEvent(screen.getByTestId('calendar'), 'layout');
+
+  expect(scrollToEnd).toHaveBeenCalled();
+  dismiss.mockRestore();
+  scrollToEnd.mockRestore();
+});
+
+test('Notes scrolls into view on focus, and again when the keyboard shrinks the form', async () => {
+  const scrollToEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd');
+  await openForm();
+  const form = () => screen.getByTestId('form');
+
+  await fireEvent(form(), 'layout');
+  expect(scrollToEnd).not.toHaveBeenCalled();
+  await fireEvent(field('Notes (optional)'), 'focus');
+  await fireEvent(form(), 'layout');
+  expect(scrollToEnd).toHaveBeenCalledTimes(2);
+
+  await fireEvent(field('Notes (optional)'), 'blur');
+  await fireEvent(form(), 'layout');
+  expect(scrollToEnd).toHaveBeenCalledTimes(2);
+  scrollToEnd.mockRestore();
+});
+
+test('notes are saved', async () => {
+  await openForm();
+  await fill('Back Squat', '315');
+  await type('Notes (optional)', ' Belt on ');
+
+  await tap('Save');
+
+  expect(stored()[0]!.entries[0]!.notes).toBe('Belt on');
 });
