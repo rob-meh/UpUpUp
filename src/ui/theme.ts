@@ -17,7 +17,15 @@ export const colors = {
 export const sizes = {
   screenPadding: 20,
   screenTitle: { fontSize: 34, fontWeight: '800' },
-  mainButton: { height: 56, borderRadius: 14, fontSize: 18, fontWeight: '700' },
+  disabledOpacity: 0.4,
+  minTouch: 44,
+  mainButton: {
+    height: 56,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    fontSize: 18,
+    fontWeight: '700',
+  },
   input: {
     height: 52,
     borderRadius: 12,
