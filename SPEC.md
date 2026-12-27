@@ -63,6 +63,9 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - The measure the exercise is ranked by is required: its chip stays on, and Save is disabled until it is filled in
 - Other measures are optional; a blank one is not saved (reps are never blank while Weight is on)
 - Any entry with a weight has reps, whatever the exercise is ranked by. When Weight is on, Reps is on too, filled in, starting at 1 and never blank
+- The form opens with Weight and Reps on
+- Turning Weight off also turns off the Reps it turned on. Reps turned on by hand stays on
+- If Weight is on but left blank, the automatic 1 rep is not saved, unless the exercise is ranked by reps
 - Remember each exercise's chosen measures
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
 - Entries that are not bests are still saved
@@ -71,7 +74,7 @@ Entering values:
 - **Weight:** lb, up to one decimal place. Show whole numbers without a decimal (`315`, `187.5`). Zero is not allowed
 - **Time:** type digits only and they fill in from the right: `432` → `4:32`, `10500` → `1:05:00`. Whole seconds. Zero and impossible times are not allowed: seconds over 59 (`4:75`), or minutes over 59 when there are hours (`1:75:00`)
 - **Reps and calories:** whole numbers. Zero is not allowed
-- **Distance:** metres, km or miles, up to two decimal places. Zero is not allowed. Show the unit that was typed. The same length in different metric units is one distance (1 km = 1000 m); 1 mile and 1600 m are different
+- **Distance:** metres, km or miles, up to two decimal places. Zero is not allowed. Show the unit that was typed. The unit starts on metres. The same length in different metric units is one distance (1 km = 1000 m); 1 mile and 1600 m are different
 
 ### 4.4 Ranking
 - Each exercise is ranked by **one** measure. When it is created, the form picks a default from the chosen measures:

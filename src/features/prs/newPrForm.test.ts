@@ -1,24 +1,79 @@
-import { toSave } from './newPrForm';
+import {
+  defaultRanking,
+  measuresOn,
+  toggleMeasure,
+  toSave,
+  typeTime,
+  type NewPrFields,
+} from './newPrForm';
+import type { Measure, Ranking } from './ranking';
 
-const fields = { name: 'Back Squat', weight: '315', reps: '1' };
+const fields: NewPrFields = {
+  name: 'Back Squat',
+  chosen: ['weight'],
+  weight: '315',
+  reps: null,
+  time: '',
+  calories: '',
+  distance: '',
+  distanceUnit: 'm',
+};
 const now = new Date(2026, 2, 1, 23, 59);
+const byTime: Ranking = { measure: 'time', timeDirection: 'longer' };
+const save = (change: Partial<NewPrFields>, known: Ranking | null = null) =>
+  toSave({ ...fields, ...change }, known, now);
+
+test('Reps is on while Weight is, and goes off with it unless turned on by hand', () => {
+  expect(measuresOn(['weight'], null)).toEqual(['weight', 'reps']);
+  expect(measuresOn(toggleMeasure(['weight'], 'weight'), null)).toEqual([]);
+  expect(measuresOn(toggleMeasure(['reps', 'weight'], 'weight'), null)).toEqual(['reps']);
+});
+
+test("a known exercise's ranked measure is on", () => {
+  expect(measuresOn([], 'calories')).toEqual(['calories']);
+  expect(measuresOn(['time'], 'weight')).toEqual(['time', 'weight', 'reps']);
+});
+
+test.each<[Measure[], Measure]>([
+  [['time', 'weight', 'reps'], 'weight'],
+  [['calories', 'time'], 'time'],
+  [['reps', 'calories'], 'reps'],
+  [['calories', 'reps'], 'calories'],
+  [['distance', 'calories'], 'distance'],
+])('ranks %p by %s', (on, measure) => {
+  expect(defaultRanking(on)).toEqual({ measure, timeDirection: 'faster' });
+});
 
 test.each([
-  { name: '' },
+  ['', '4', '4'],
+  ['43', '0:432', '432'],
+  ['432', '4:3', '43'],
+  ['5', '0:0', ''],
+  ['10500', '1:05:000', '105000'],
+  // Six digits after the leading zeros.
+  ['12345', '0:123456', '123456'],
+  ['995959', '99:59:591', '995959'],
+])('typing over %p to read %p gives %p', (previous, text, digits) => {
+  expect(typeTime(previous, text)).toBe(digits);
+});
+
+test.each<Partial<NewPrFields>>([
   { name: '   ' },
+  { chosen: [] },
   { weight: '' },
   { weight: '0' },
   { weight: '12.55' },
-  { weight: 'abc' },
   { reps: '' },
   { reps: '0' },
-  { reps: '1.5' },
+  { chosen: ['weight', 'time'], time: '475' },
+  { chosen: ['weight', 'calories'], calories: '0' },
+  { chosen: ['weight', 'distance'], distance: '1.234' },
 ])('saves nothing with %o', (change) => {
-  expect(toSave({ ...fields, ...change }, now)).toBeNull();
+  expect(save(change)).toBeNull();
 });
 
 test('saves the weight and reps with the local date, ranked by weight', () => {
-  expect(toSave({ ...fields, weight: '187.5', reps: '5' }, now)).toEqual({
+  expect(save({ weight: '187.5', reps: '5' })).toEqual({
     name: 'Back Squat',
     entry: {
       date: '2026-03-01',
@@ -33,4 +88,41 @@ test('saves the weight and reps with the local date, ranked by weight', () => {
     measures: ['weight', 'reps'],
     ranking: { measure: 'weight', timeDirection: 'faster' },
   });
+});
+
+test('hidden values neither block nor save', () => {
+  const saved = save({ time: '475', calories: '0', distance: 'abc' });
+
+  expect(saved?.entry).toMatchObject({ time: null, calories: null, distance: null });
+  expect(saved?.entry.distanceUnit).toBeNull();
+});
+
+test('a blank optional measure is on but not saved', () => {
+  const saved = save({ chosen: ['weight', 'distance'], distanceUnit: 'km' });
+
+  expect(saved?.entry).toMatchObject({ distance: null, distanceUnit: null });
+  expect(saved?.measures).toEqual(['weight', 'distance', 'reps']);
+});
+
+test('saves a distance with its unit', () => {
+  const saved = save({ chosen: ['distance'], distance: '26.22', distanceUnit: 'mi' });
+
+  expect(saved?.entry).toMatchObject({ distance: 26.22, distanceUnit: 'mi', weight: null });
+  expect(saved?.ranking.measure).toBe('distance');
+});
+
+test("needs a known exercise's ranked measure, and keeps its ranking", () => {
+  expect(save({}, byTime)).toBeNull();
+
+  const saved = save({ chosen: [], time: '130' }, byTime);
+  expect(saved?.ranking).toEqual(byTime);
+  expect(saved?.measures).toEqual(['time']);
+});
+
+test('the automatic rep is not saved without a weight', () => {
+  expect(save({ weight: '', time: '130' }, byTime)?.entry.reps).toBeNull();
+  expect(save({ weight: '', time: '130', reps: '1' }, byTime)?.entry.reps).toBe(1);
+  // Unless reps is what the exercise is ranked by.
+  const byReps: Ranking = { measure: 'reps', timeDirection: 'faster' };
+  expect(save({ weight: '' }, byReps)?.entry.reps).toBe(1);
 });
