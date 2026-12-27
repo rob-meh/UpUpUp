@@ -1,5 +1,4 @@
 import numpy as np
-from scipy.ndimage import gaussian_filter
 # heat -> color and opacity
 K=np.array([0,.08,.18,.32,.50,.68,.86,1.0])
 R=np.array([70,120,190,232,252,255,255,255]);G=np.array([6,16,40,78,122,172,216,240]);B=np.array([0,2,4,6,14,34,92,170])

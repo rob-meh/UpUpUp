@@ -17,8 +17,7 @@ def blur(a,r):
     return np.fft.ifft2(np.fft.fft2(a)*g).real
 hh=blur(h,2.5)
 gy=(np.roll(hh,-1,0)-np.roll(hh,1,0))/2; gx=(np.roll(hh,-1,1)-np.roll(hh,1,1))/2
-light=-(gx*.5+gy*.85)*-1        # lit from the top left
-light=(gx*.45+gy*.9)*11
+light=(gx*.45+gy*.9)*11       # lit from the top left
 sh=np.roll(blur(h,7),(9,6),(0,1))*(1-hh)   # soft shadow under each bar
 v=.96+.42*hh+.95*np.clip(light,-.7,1)-.5*sh
 rng=np.random.default_rng(4)
