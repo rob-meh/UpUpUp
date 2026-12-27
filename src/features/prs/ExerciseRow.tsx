@@ -32,6 +32,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   // The name takes what the score leaves, so a long one can't push the score off.
-  name: { ...sizes.prRow.name, flex: 1, color: colors.text },
-  score: { ...sizes.prRow.score, flexShrink: 0, color: colors.text },
+  name: { ...sizes.prRow.name, flex: 1, minWidth: sizes.prRow.nameMinWidth, color: colors.text },
+  // With very large accessibility text the score wraps, so the name keeps its minimum width.
+  score: { ...sizes.prRow.score, flexShrink: 1, textAlign: 'right', color: colors.text },
 });

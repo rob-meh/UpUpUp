@@ -50,6 +50,7 @@ export const sizes = {
     paddingVertical: 12,
     rowGap: 10,
     nameScoreGap: 12,
+    nameMinWidth: 100,
     name: { fontSize: 18, fontWeight: '600' },
     score: { fontSize: 22, fontWeight: '800' },
   },

@@ -54,10 +54,10 @@ test('with no PRs, shows a message, and New PR does nothing yet', async () => {
 });
 
 test('shows one row per exercise, the most recently saved first', async () => {
-  save('Back Squat', 'weight', { weight: 315, reps: 1 }, 1000);
+  save('Back Squat', 'weight', { weight: 225, reps: 5 }, 1000);
   save('Fran', 'time', { time: 272 }, 2000);
-  // Saved last, though its date is the oldest.
-  save('Back Squat', 'weight', { weight: 225, reps: 5, date: '2025-01-01' }, 3000);
+  // Saved last, though its date is the oldest. The heaviest, so the headline isn't the newest date.
+  save('Back Squat', 'weight', { weight: 315, reps: 1, date: '2025-01-01' }, 3000);
 
   await renderRouter('./src/app');
 
