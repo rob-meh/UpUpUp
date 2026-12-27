@@ -193,19 +193,7 @@ Using both together:
 - GitHub Actions: publish an Expo Go preview of every pull request, and of `main` on merge
 - Expo Router; one folder per feature; logic separate from screens
 - Unit tests for ranking, plate math and migrations
-- One issue per branch and pull request; Claude never merges
-- Ask before adding a dependency
-- Track work in GitHub Issues with a "v1" milestone
-
-### 8.1 Working in small increments (also in CLAUDE.md)
-- **Never build the whole app, or a whole feature, in one go**
-- One issue per session: start a fresh session for the next one
-- Each issue is one small, testable change with its own acceptance criteria. If it covers more than one behaviour or screen, split it first
-- Before coding, post a short plan and wait for approval
-- Stay within the issue. Log anything else you notice as a new issue
-- When the pull request is open, **stop**. Do not start the next issue
-- If a session gets long before the work is done, record what is done and what is left on the issue, then stop
-- Each issue must make sense to a new session from the issue, SPEC.md and CLAUDE.md alone
+- How work is planned, reviewed and merged, and when to ask: see [CLAUDE.md](CLAUDE.md)
 
 ## 9. Done means
 - [ ] A PR can be added, edited and deleted, and survives restarting the app
