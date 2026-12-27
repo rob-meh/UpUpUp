@@ -195,6 +195,7 @@ test('Custom opens an empty number field, with only Custom selected', async () =
 
   expect(field()).toHaveProp('keyboardType', 'number-pad');
   expect(field()).toHaveProp('maxLength', 3);
+  expect(field()).toHaveProp('autoFocus', true);
   expect(field()).toHaveProp('placeholder', '5');
   expect(custom()).toBeSelected();
   expect(chip('5')).not.toBeSelected();
@@ -245,6 +246,18 @@ test('Undo closes the field and takes back the last tap', async () => {
   await tap(custom());
 
   await tap(button('Undo'));
+
+  expect(queryField()).not.toBeOnTheScreen();
+  expect(count()).toHaveTextContent('0', { exact: true });
+});
+
+test('a confirmed Reset closes the field and shows zero', async () => {
+  await open();
+  await tap(button('+1'));
+  await tap(custom());
+
+  await tap(button('Reset'));
+  await tap(button('Tap to confirm'));
 
   expect(queryField()).not.toBeOnTheScreen();
   expect(count()).toHaveTextContent('0', { exact: true });

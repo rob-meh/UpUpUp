@@ -21,7 +21,7 @@ export function Tally() {
   return (
     <View style={styles.tally}>
       <View style={styles.countArea}>
-        {stepBefore !== null ? (
+        {editing ? (
           <CustomStepField
             previousStep={stepBefore}
             onChangeText={(text) =>
@@ -86,7 +86,12 @@ export function Tally() {
             heavy
           />
         </View>
-        <ResetButton onReset={() => setTally(reset)} />
+        <ResetButton
+          onReset={() => {
+            closeField();
+            setTally(reset);
+          }}
+        />
       </View>
     </View>
   );
