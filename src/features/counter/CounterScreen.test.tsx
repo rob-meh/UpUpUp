@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import Storage from 'expo-sqlite/kv-store';
 
@@ -92,6 +93,21 @@ test('counts taps that land before the screen redraws', async () => {
   });
 
   expect(count()).toHaveTextContent('3');
+});
+
+test('the big button vibrates heavily on touch-down and adds once', async () => {
+  const impact = jest.spyOn(Haptics, 'impactAsync').mockResolvedValue();
+  await open();
+
+  await fireEvent(button('+1'), 'pressIn');
+
+  expect(impact.mock.calls).toEqual([[Haptics.ImpactFeedbackStyle.Heavy]]);
+  expect(count()).toHaveTextContent('0', { exact: true });
+
+  await fireEvent.press(button('+1'));
+
+  expect(impact).toHaveBeenCalledTimes(1);
+  expect(count()).toHaveTextContent('1', { exact: true });
 });
 
 test('the add button is the big one', async () => {

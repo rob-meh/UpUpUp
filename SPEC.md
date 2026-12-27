@@ -22,7 +22,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Bottom tabs: **PRs**, **Counter**, **Plates**
 - Dark theme, orange accent `#FF7A1A`, dark text on orange
 - Large touch targets (44 pt minimum), one-thumb use, as little typing as possible
-- Main buttons give a light vibration
+- Main (orange) buttons are keys in a dark frame. A key drops on touch-down, quickly and without bouncing, with a heavy vibration. Nothing vibrates on release. Sliding the finger off cancels. With Reduce Motion on, the key darkens without moving. Disabled buttons don't move or vibrate
 
 ## 4. PRs tab
 
