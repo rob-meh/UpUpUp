@@ -229,3 +229,12 @@ test.each<[string, Partial<NewEntry>, Measure]>([
 
   expect(saved?.entry).toEqual(entry);
 });
+
+test('a comma is saved as a decimal point', () => {
+  const saved = save({ chosen: ['weight', 'distance'], weight: '187,5', distance: '1,5' });
+  expect(saved?.entry).toMatchObject({ weight: 187.5, distance: 1.5 });
+});
+
+test('1,000 in an optional distance beside a valid weight blocks Save', () => {
+  expect(save({ chosen: ['weight', 'distance'], distance: '1,000' })).toBeNull();
+});

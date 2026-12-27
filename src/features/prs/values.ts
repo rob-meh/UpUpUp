@@ -5,11 +5,15 @@ export type DistanceUnit = 'm' | 'km' | 'mi';
 
 const METERS_PER_UNIT: Record<DistanceUnit, number> = { m: 1, km: 1000, mi: 1609.344 };
 
-/** A number above zero with at most `maxDecimals` decimal places. */
+/**
+ * A number above zero with at most `maxDecimals` decimal places. A comma is a decimal point,
+ * never a thousands separator: some regions' decimal keypad has no point.
+ */
 function parsePositive(text: string, maxDecimals: number): number | null {
-  const match = /^(\d*)(?:\.(\d*))?$/.exec(text.trim());
+  const typed = text.trim().replace(',', '.');
+  const match = /^(\d*)(?:\.(\d*))?$/.exec(typed);
   if (!match || (match[2] ?? '').length > maxDecimals) return null;
-  const value = Number(match[0]);
+  const value = Number(typed);
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
