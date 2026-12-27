@@ -1,10 +1,62 @@
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { SecondaryButton } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
-import { ControlsDemo } from './ControlsDemo';
+import { colors, sizes } from '../../ui/theme';
+import { PlateRow } from './PlateRow';
+import { addPlate, countOf, removePlate, totalWeight, type Bar, type Plate } from './plateMath';
+
+// Issue #9 adds the choice of bar.
+const BAR: Bar = 45;
+
+// Two cards to a row.
+const ROWS: readonly (readonly [Plate, Plate])[] = [
+  [55, 45],
+  [35, 25],
+  [15, 10],
+  [5, 2.5],
+];
 
 export function PlatesScreen() {
+  // One side of the bar, heaviest first.
+  const [perSide, setPerSide] = useState<Plate[]>([]);
+
   return (
     <Screen title="Plates">
-      <ControlsDemo />
+      {/* Scrolls on small phones and with large text. */}
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text testID="total" style={styles.total}>
+          {totalWeight(BAR, perSide)}
+          <Text style={styles.unit}> lb</Text>
+        </Text>
+        {ROWS.map((row) => (
+          <View key={row[0]} style={styles.row}>
+            {row.map((plate) => (
+              <PlateRow
+                key={plate}
+                plate={plate}
+                count={countOf(perSide, plate)}
+                // The function form sees the latest plates, even after very fast taps.
+                onAdd={() => setPerSide((current) => addPlate(current, plate))}
+                onRemove={() => setPerSide((current) => removePlate(current, plate))}
+              />
+            ))}
+          </View>
+        ))}
+        <SecondaryButton
+          label="Clear"
+          minHeight={sizes.plates.clearHeight}
+          onPress={() => setPerSide([])}
+        />
+      </ScrollView>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { paddingVertical: 12, gap: sizes.plates.gap },
+  total: { ...sizes.plates.total, color: colors.text, textAlign: 'center' },
+  unit: { ...sizes.plates.unit, color: colors.mutedText },
+  row: { flexDirection: 'row', gap: sizes.plates.gap },
+});
