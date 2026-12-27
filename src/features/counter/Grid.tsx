@@ -1,4 +1,12 @@
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from 'react';
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,11 +17,15 @@ import {
 } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
+import { TouchAwayContext } from '../../ui/touchAway';
+import { ColumnName } from './ColumnName';
 import { GridKeypad } from './GridKeypad';
 import {
   columnTotal,
+  displayName,
   type Grid as GridState,
   grandTotal,
+  renameColumn,
   roundTotal,
   selectCell,
 } from './gridLogic';
@@ -27,6 +39,24 @@ export function Grid({ grid, setGrid }: Props) {
   const offset = useRef(0);
   const height = useRef(0);
   const { round } = grid.selected;
+  // The column whose name is being typed.
+  const [editing, setEditing] = useState<number | null>(null);
+  const onTouchAway = useContext(TouchAwayContext);
+
+  // Done, leaving the field and a touch elsewhere all end here, sometimes more than one of them.
+  const finish = useCallback(
+    (column: number) => {
+      setGrid((current) => renameColumn(current, column, (current.columns[column] ?? '').trim()));
+      // A late call for one name must not close the next one.
+      setEditing((current) => (current === column ? null : current));
+    },
+    [setGrid],
+  );
+
+  useEffect(() => {
+    if (editing === null) return;
+    return onTouchAway(() => finish(editing));
+  }, [editing, finish, onTouchAway]);
 
   // Scrolls the selected round into view. `resend` asks again for the last offset: iOS cuts a
   // request short if the rounds haven't grown yet, so it is repeated once their size is known.
@@ -49,7 +79,7 @@ export function Grid({ grid, setGrid }: Props) {
   // On each new selection, not on typing, which keeps `selected` the same object.
   useEffect(() => reveal(false), [reveal, grid.selected]);
 
-  const names = grid.columns.map((name, column) => name || `Ex ${column + 1}`);
+  const names = grid.columns.map(displayName);
 
   return (
     <View style={styles.grid}>
@@ -57,16 +87,16 @@ export function Grid({ grid, setGrid }: Props) {
         <Text allowFontScaling={false} style={[styles.side, styles.muted]}>
           Rnd
         </Text>
-        {names.map((name, column) => (
-          <View key={column} style={styles.header}>
-            <Text
-              numberOfLines={1}
-              allowFontScaling={false}
-              style={[styles.name, !grid.columns[column] && styles.hint]}
-            >
-              {name}
-            </Text>
-          </View>
+        {grid.columns.map((name, column) => (
+          <ColumnName
+            key={column}
+            column={column}
+            name={name}
+            editing={editing === column}
+            onEdit={() => setEditing(column)}
+            onChangeName={(text) => setGrid((current) => renameColumn(current, column, text))}
+            onFinish={() => finish(column)}
+          />
         ))}
         <View style={styles.totalColumn} />
       </View>
@@ -74,6 +104,8 @@ export function Grid({ grid, setGrid }: Props) {
         ref={scroll}
         testID="grid-rounds"
         style={styles.rounds}
+        // With a name being typed, the first tap on a cell selects it too.
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.roundsContent}
         scrollEventThrottle={16}
         onScroll={(event) => {
@@ -156,15 +188,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: size.columnGap },
   side: { width: size.roundWidth },
   muted: { ...size.label, color: colors.mutedText },
-  header: {
-    flex: 1,
-    height: size.headerHeight,
-    justifyContent: 'center',
-    borderBottomWidth: size.underline,
-    borderBottomColor: colors.border,
-  },
-  name: { ...size.name, color: colors.text, textAlign: 'center' },
-  hint: { color: colors.mutedText },
   totalColumn: { width: size.totalWidth },
   // The only part that gives up height on a small screen, down to one round.
   rounds: { flex: 1, minHeight: size.cell.height },
