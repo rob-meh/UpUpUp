@@ -1,7 +1,7 @@
 import { offsetToReveal } from './gridScroll';
 
 // Two and a half rows high: rows start at 0, 54, 108 and 162.
-const view = { rowHeight: 48, gap: 6, offset: 0, height: 120 };
+const view = { itemSize: 48, gap: 6, offset: 0, viewport: 120 };
 
 test('leaves a row that is fully visible', () => {
   expect(offsetToReveal(0, view)).toBeNull();
@@ -18,6 +18,6 @@ test('scrolls up until a row above starts at the top', () => {
   expect(offsetToReveal(1, { ...view, offset: 90 })).toBe(54);
 });
 
-test('does nothing before the height is measured', () => {
-  expect(offsetToReveal(5, { ...view, height: 0 })).toBeNull();
+test('does nothing before the size is measured', () => {
+  expect(offsetToReveal(5, { ...view, viewport: 0 })).toBeNull();
 });

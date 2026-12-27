@@ -1,19 +1,22 @@
-/** Where Grid's rounds have to scroll to. All rows are one height, with the same gap between. */
+/**
+ * Where Grid has to scroll to. Down the rounds or across the columns, all items are one size,
+ * with the same gap between.
+ */
 
 type View = {
-  rowHeight: number;
+  itemSize: number;
   gap: number;
-  /** How far the rounds are scrolled. */
+  /** How far it is scrolled. */
   offset: number;
-  /** The visible height. 0 until it is measured. */
-  height: number;
+  /** The visible height or width. 0 until it is measured. */
+  viewport: number;
 };
 
-/** The offset that brings the whole row into view, or null if there is nothing to do. */
-export function offsetToReveal(row: number, { rowHeight, gap, offset, height }: View) {
-  if (height === 0) return null;
-  const top = row * (rowHeight + gap);
-  if (top < offset) return top;
-  const bottom = top + rowHeight;
-  return bottom > offset + height ? bottom - height : null;
+/** The offset that brings the whole item into view, or null if there is nothing to do. */
+export function offsetToReveal(index: number, { itemSize, gap, offset, viewport }: View) {
+  if (viewport === 0) return null;
+  const start = index * (itemSize + gap);
+  if (start < offset) return start;
+  const end = start + itemSize;
+  return end > offset + viewport ? end - viewport : null;
 }
