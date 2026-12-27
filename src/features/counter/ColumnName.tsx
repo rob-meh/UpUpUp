@@ -5,6 +5,7 @@ import { displayName } from './gridLogic';
 
 type Props = {
   column: number;
+  width: number;
   name: string;
   editing: boolean;
   onEdit: () => void;
@@ -13,12 +14,20 @@ type Props = {
 };
 
 /** A column's name. A tap turns it into a text field, which uses the phone's keyboard. */
-export function ColumnName({ column, name, editing, onEdit, onChangeName, onFinish }: Props) {
+export function ColumnName({
+  column,
+  width,
+  name,
+  editing,
+  onEdit,
+  onChangeName,
+  onFinish,
+}: Props) {
   const label = `Column ${column + 1} name`;
   const hint = `Ex ${column + 1}`;
 
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { width }]}>
       {editing ? (
         // Keeps a touch on the field from reaching the Screen, which would close it.
         <View onTouchStart={(event) => event.stopPropagation()}>
@@ -66,7 +75,6 @@ const { grid: size } = sizes;
 
 const styles = StyleSheet.create({
   header: {
-    flex: 1,
     height: size.headerHeight,
     borderBottomWidth: size.underline,
     borderBottomColor: colors.border,

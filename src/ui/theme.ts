@@ -93,9 +93,13 @@ export const sizes = {
     underline: 2,
     name: { fontSize: 17, fontWeight: '800' },
     label: { fontSize: 14 }, // Rnd, Total and the round numbers
+    minColumnWidth: 44,
+    visibleColumns: 4, // with more, they scroll sideways
+    addColumn: { borderRadius: 12, fontSize: 22, fontWeight: '800' }, // as high as the header
     cell: { height: 48, borderRadius: 10, borderWidth: 2, fontSize: 22, fontWeight: '800' },
     total: { fontSize: 20, fontWeight: '800' },
     totalsPadding: 8,
+    totalsHeight: 34, // with its line and padding
     key: { height: 52, borderRadius: 14, gap: 8, fontSize: 22, fontWeight: '800' },
   },
   reset: { confirmMs: 3000 }, // SPEC.md section 5

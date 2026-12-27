@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import Storage from 'expo-sqlite/kv-store';
-import { ScrollView } from 'react-native';
+import { Dimensions, ScrollView } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
 
@@ -56,6 +56,7 @@ function expectCell(round: number, column: number, value: string) {
 beforeEach(() => {
   Storage.clearSync();
   scrollTo.mockClear();
+  Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 } });
 });
 
 test('starts with two blank columns, one round and the first cell selected', async () => {
@@ -469,4 +470,153 @@ test('Reset keeps the names, and tapping a name cancels it', async () => {
 
   expect(nameButton(1)).toHaveAccessibleName('Column 1 name, WB');
   expect(button('Round 1, WB, blank')).toBeOnTheScreen();
+});
+
+const columns = () => screen.getByTestId('grid-columns');
+const addColumns = async (times: number) => {
+  for (let i = 0; i < times; i += 1) await tap('Add column');
+};
+// What the phone reports once the columns have been laid out at their new width.
+const grown = (count: number) =>
+  fireEvent(columns(), 'contentSizeChange', count * 54 + (count - 1) * 6, 400);
+const sideScrolls = () =>
+  scrollTo.mock.calls.filter(
+    ([to]: unknown[]) => typeof to === 'object' && to !== null && 'x' in to,
+  );
+const lastSideScroll = () => sideScrolls().at(-1);
+const scrolledAcross = (x: number) => [{ x, animated: false }];
+
+// Whether the element is in the part that scrolls sideways.
+function scrollsSideways(element: ReturnType<typeof button>) {
+  for (let node: typeof element | null = element; node; node = node.parent) {
+    if (node.props.testID === 'grid-columns') return true;
+  }
+  return false;
+}
+
+test('+ always adds a blank column and keeps the numbers and the selection', async () => {
+  await open();
+  await press('5', 'Next', '7');
+
+  await addColumns(10);
+
+  expect(screen.getByText('Ex 12')).toHaveStyle({ color: colors.mutedText });
+  expectCell(1, 1, '5');
+  expectCell(1, 2, '7');
+  expectCell(1, 12, 'blank');
+  expect(cell(1, 2)).toBeSelected();
+  expect(columnTotal(12)).toHaveTextContent('0', { exact: true });
+  expect(grandTotal()).toHaveTextContent('12', { exact: true });
+  await touch(button('Reset'));
+  await touch(button('Tap to confirm'));
+  expectCell(1, 12, 'blank');
+});
+
+test('up to 4 columns fit, and more keep the 4-column width and scroll', async () => {
+  await open();
+  const expectWidths = (column: number, width: number) => {
+    expect(cell(1, column)).toHaveStyle({ width });
+    expect(columnTotal(column)).toHaveStyle({ width });
+    expect(nameButton(column).parent).toHaveStyle({ width });
+  };
+  expectWidths(1, 114);
+  expect(columns().props.scrollEnabled).toBe(false);
+
+  await addColumns(2);
+  expectWidths(4, 54);
+  expect(columns().props.scrollEnabled).toBe(false);
+
+  await addColumns(1);
+  expectWidths(5, 54);
+  expect(columns().props.scrollEnabled).toBe(true);
+});
+
+test('names, cells and column totals scroll sideways; round numbers and totals do not', async () => {
+  await open();
+  await addColumns(3);
+
+  for (const moving of [nameButton(5), cell(1, 5), columnTotal(5)]) {
+    expect(scrollsSideways(moving)).toBe(true);
+  }
+  const fixed = [
+    screen.getByText('Rnd'),
+    screen.getAllByText('1')[0]!,
+    roundTotal(1),
+    grandTotal(),
+    button('Add column'),
+  ];
+  for (const still of fixed) expect(scrollsSideways(still)).toBe(false);
+  expect(roundTotal(1)).toHaveAccessibleName('Round 1 total, 0');
+  expect(columns().props.keyboardShouldPersistTaps).toBe('handled');
+  // Only the rounds answer a tap on the status bar.
+  expect(columns().props.scrollsToTop).toBe(false);
+});
+
+// Jest can't run the native scroll, so this checks what it needs in order to work.
+test('round numbers and round totals both follow the rounds', async () => {
+  await open();
+
+  for (const side of ['round-numbers', 'round-totals']) {
+    // A height that changed with the rounds would let iOS undo the scroll offset.
+    expect(screen.getByTestId(side)).toHaveStyle({ height: 0 });
+    expect(screen.getByTestId(side)).toHaveStyle({ transform: [{ translateY: -0 }] });
+  }
+});
+
+test('+ scrolls sideways to a new column off screen, and leaves the rounds alone', async () => {
+  await open();
+  await layOut();
+  await press('Next', 'Next', 'Next', 'Next', 'Next', 'Next');
+  // A new column changes the rounds' width, never their height.
+  const roundsGrown = (width: number) => fireEvent(rounds(), 'contentSizeChange', width, rowTop(4));
+  await roundsGrown(234);
+  await fireEvent.scroll(rounds(), { nativeEvent: { contentOffset: { y: 0 } } });
+  await grown(2);
+  scrollTo.mockClear();
+
+  await addColumns(2);
+  await grown(4);
+  expect(scrollTo).not.toHaveBeenCalled();
+
+  await addColumns(1);
+  await grown(5);
+  expect(scrollTo.mock.calls).toEqual([scrolledAcross(60)]);
+  // The rounds' width changed too, which must not bring the selected round back.
+  await roundsGrown(294);
+  await fireEvent(rounds(), 'layout', { nativeEvent: { layout: { height: HEIGHT, width: 294 } } });
+  expect(scrollTo.mock.calls).toEqual([scrolledAcross(60)]);
+  expect(cell(4, 1)).toBeSelected();
+
+  await addColumns(1);
+  await grown(6);
+  expect(lastSideScroll()).toEqual(scrolledAcross(120));
+});
+
+test('Next scrolls sideways to the selected cell, and back when it wraps', async () => {
+  await open();
+  await addColumns(4);
+  await grown(6);
+  await fireEvent.scroll(columns(), { nativeEvent: { contentOffset: { x: 0 } } });
+  scrollTo.mockClear();
+
+  await press('Next', 'Next', 'Next');
+  expect(sideScrolls()).toEqual([]);
+  await press('Next');
+  expect(lastSideScroll()).toEqual(scrolledAcross(60));
+  await press('Next');
+  expect(lastSideScroll()).toEqual(scrolledAcross(120));
+  await press('Next');
+  expect(lastSideScroll()).toEqual(scrolledAcross(0));
+});
+
+test('a Grid shown again scrolls sideways to the selected cell', async () => {
+  await open();
+  await addColumns(3);
+  await press('Next', 'Next', 'Next', 'Next');
+  await press('Tally', 'Grid');
+  scrollTo.mockClear();
+
+  await grown(5);
+
+  expect(lastSideScroll()).toEqual(scrolledAcross(60));
 });
