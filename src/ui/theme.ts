@@ -25,6 +25,7 @@ export const sizes = {
     paddingHorizontal: 16,
     fontSize: 18,
     fontWeight: '700',
+    heavyFontWeight: '800', // Undo and Reset
   },
   input: {
     height: 52,
@@ -44,6 +45,8 @@ export const sizes = {
   bigButton: { height: 180, fontSize: 56, fontWeight: '800' },
   stepChip: { height: 48, borderRadius: 24, gap: 8 },
   tally: { countFontSize: 140, countFontWeight: '800', gap: 14, bottomPadding: 14 },
+  actionRow: { gap: 12 },
+  reset: { confirmMs: 3000 }, // SPEC.md section 5
   tabLabel: { height: 48, fontSize: 15, fontWeight: '700' },
   link: { height: 44, fontSize: 17 }, // Back and Cancel
 } as const;

@@ -8,6 +8,33 @@ const chip = (step: string) => button(`Add ${step} per tap`);
 const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, tab`) });
 const count = () => screen.getByTestId('tally-count');
 
+// fireEvent.press sends no touch, and fireEvent doesn't bubble. This does what
+// a finger does: the touch travels up from the target until something stops it,
+// then the press happens.
+async function tap(target: ReturnType<typeof button>) {
+  let stopped = false;
+  const event = {
+    stopPropagation() {
+      stopped = true;
+    },
+  };
+  await act(() => {
+    for (let node: typeof target | null = target; node && !stopped; node = node.parent) {
+      node.props.onTouchStart?.(event);
+    }
+  });
+  await fireEvent.press(target);
+}
+
+const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
+// Opens the Counter at 1, with Reset tapped once.
+async function openArmed() {
+  await open();
+  await tap(button('+1'));
+  await tap(button('Reset'));
+}
+
 test('starts at 0, adding 1', async () => {
   await open();
 
@@ -67,4 +94,86 @@ test('the count is set to shrink to fit on one line', async () => {
 
   expect(count()).toHaveProp('numberOfLines', 1);
   expect(count()).toHaveProp('adjustsFontSizeToFit', true);
+});
+
+test('Undo takes back taps one at a time down to 0, after the step changes', async () => {
+  await open();
+  await tap(button('+1'));
+  await tap(button('+1'));
+  await tap(chip('10'));
+  await tap(button('+10'));
+  await tap(chip('5'));
+
+  for (const expected of ['2', '1', '0', '0']) {
+    await tap(button('Undo'));
+    expect(count()).toHaveTextContent(expected, { exact: true });
+  }
+});
+
+test('Reset asks first, and a second tap clears the count and history', async () => {
+  await openArmed();
+
+  expect(button('Tap to confirm')).toBeOnTheScreen();
+  expect(count()).toHaveTextContent('1', { exact: true });
+
+  await tap(button('Tap to confirm'));
+
+  expect(button('Reset')).toBeOnTheScreen();
+  expect(count()).toHaveTextContent('0', { exact: true });
+  await tap(button('Undo'));
+  expect(count()).toHaveTextContent('0', { exact: true });
+});
+
+test('Reset stops asking after 3 seconds', async () => {
+  await openArmed();
+
+  await wait(2999);
+  expect(button('Tap to confirm')).toBeOnTheScreen();
+
+  await wait(1);
+  await tap(button('Reset'));
+
+  expect(count()).toHaveTextContent('1', { exact: true });
+});
+
+test('a cancelled Reset does not cut the next one short', async () => {
+  await openArmed();
+  await wait(2000);
+  await tap(screen.getByRole('header', { name: 'Counter' }));
+  await tap(button('Reset'));
+
+  // The first 3 seconds are up by now.
+  await wait(1000);
+
+  expect(button('Tap to confirm')).toBeOnTheScreen();
+});
+
+test.each([
+  ['the add button', () => button('+1')],
+  ['a step chip', () => chip('5')],
+  ['Undo', () => button('Undo')],
+  ['the title', () => screen.getByRole('header', { name: 'Counter' })],
+])('tapping %s cancels Reset', async (_, target) => {
+  await openArmed();
+
+  await tap(target());
+
+  expect(button('Reset')).toBeOnTheScreen();
+});
+
+test('leaving the tab cancels Reset', async () => {
+  await openArmed();
+
+  await fireEvent.press(tab('Plates'));
+  await fireEvent.press(tab('Counter'));
+
+  expect(button('Reset')).toBeOnTheScreen();
+});
+
+test('tapping the Counter tab again cancels Reset', async () => {
+  await openArmed();
+
+  await fireEvent.press(tab('Counter'));
+
+  expect(button('Reset')).toBeOnTheScreen();
 });
