@@ -124,6 +124,60 @@ export function displayName(name: string, column: number): string {
   return name.trim() || `Ex ${column + 1}`;
 }
 
+/** The text that is saved: the whole grid. */
+export function serializeGrid(grid: Grid): string {
+  return JSON.stringify(grid);
+}
+
+const isWholeFrom0 = (value: unknown, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+
+const isCell = (value: unknown): value is Cell => value === null || isWholeFrom0(value, MAX_VALUE);
+
+/** A saved grid read back, or a new one if the text is missing or unreadable in any part. */
+export function parseGrid(text: string | null): Grid {
+  if (text === null) return createGrid();
+
+  let saved: unknown;
+  try {
+    saved = JSON.parse(text);
+  } catch {
+    return createGrid();
+  }
+  if (typeof saved !== 'object' || saved === null) return createGrid();
+
+  const { columns, rounds, selected, replaceOnDigit } = saved as {
+    columns?: unknown;
+    rounds?: unknown;
+    selected?: unknown;
+    replaceOnDigit?: unknown;
+  };
+  if (
+    !Array.isArray(columns) ||
+    columns.length === 0 ||
+    !columns.every((name): name is string => typeof name === 'string')
+  ) {
+    return createGrid();
+  }
+  const isRound = (cells: unknown): cells is Cell[] =>
+    Array.isArray(cells) && cells.length === columns.length && cells.every(isCell);
+  if (!Array.isArray(rounds) || rounds.length === 0 || !rounds.every(isRound)) return createGrid();
+  if (typeof selected !== 'object' || selected === null) return createGrid();
+  const { round, column } = selected as { round?: unknown; column?: unknown };
+  if (!isWholeFrom0(round, rounds.length - 1) || !isWholeFrom0(column, columns.length - 1)) {
+    return createGrid();
+  }
+  if (typeof replaceOnDigit !== 'boolean') return createGrid();
+
+  return {
+    // A name being typed when the app closed is saved as typed, so trim it as Done would have.
+    columns: columns.map((name) => name.trim()),
+    rounds,
+    selected: { round, column },
+    replaceOnDigit,
+  };
+}
+
 function sum(cells: Cell[]): number {
   return cells.reduce<number>((total, cell) => total + (cell ?? 0), 0);
 }
