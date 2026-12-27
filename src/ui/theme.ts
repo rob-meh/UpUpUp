@@ -49,4 +49,40 @@ export const sizes = {
   reset: { confirmMs: 3000 }, // SPEC.md section 5
   tabLabel: { height: 48, fontSize: 15, fontWeight: '700' },
   link: { height: 44, fontSize: 17 }, // Back and Cancel
+  plates: {
+    total: { fontSize: 56, fontWeight: '800' },
+    unit: { fontSize: 22 },
+    rowHeight: 56,
+    rowRadius: 14,
+    rowPadding: 6,
+    gap: 8,
+    stepRadius: 10, // − and +, which are minTouch square
+    step: { fontSize: 26, fontWeight: '800' },
+    name: { fontSize: 19, fontWeight: '800' },
+    count: { fontSize: 12 },
+    clearHeight: 48,
+    targetMinWidth: 120,
+    message: { fontSize: 14, minHeight: 18 },
+    bar: {
+      height: 48,
+      width: 72,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      label: { fontSize: 14, fontWeight: '700' },
+    },
+    // The diagram, at full size. A load too wide for the screen scales all of it.
+    barbell: {
+      height: 96,
+      gap: 3, // between the sleeve, plates, collar and shaft
+      shaft: { width: 120, height: 12 }, // the sleeves are as high as the shaft
+      sleeveMinWidth: 18, // what shows beyond the outermost plate
+      collar: { width: 8, height: 34, borderRadius: 2 },
+      plate: {
+        width: 22,
+        borderRadius: 5,
+        height: { 55: 96, 45: 92, 35: 80, 25: 68, 15: 56, 10: 48, 5: 40, 2.5: 34 },
+      },
+      label: { fontSize: 11, fontWeight: '800' },
+    },
+  },
 } as const;
