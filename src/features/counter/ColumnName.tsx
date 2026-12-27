@@ -8,20 +8,27 @@ type Props = {
   width: number;
   name: string;
   editing: boolean;
+  removable: boolean;
   onEdit: () => void;
   onChangeName: (name: string) => void;
   onFinish: () => void;
+  onRemove: () => void;
 };
 
-/** A column's name. A tap turns it into a text field, which uses the phone's keyboard. */
+/**
+ * A column's name. A tap turns it into a text field, which uses the phone's keyboard. Press and
+ * hold asks to remove the column.
+ */
 export function ColumnName({
   column,
   width,
   name,
   editing,
+  removable,
   onEdit,
   onChangeName,
   onFinish,
+  onRemove,
 }: Props) {
   const label = `Column ${column + 1} name`;
   const hint = `Ex ${column + 1}`;
@@ -55,7 +62,10 @@ export function ColumnName({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${label}, ${displayName(name, column)}`}
+          accessibilityHint={removable ? 'Press and hold to remove the column' : undefined}
           onPress={onEdit}
+          // Given even for the only column: without it, letting go of a long hold counts as a tap.
+          onLongPress={onRemove}
           style={[styles.fill, styles.button]}
         >
           <Text
