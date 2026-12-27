@@ -3,11 +3,12 @@
 import { localDate } from './dates';
 import { cleanName } from './names';
 import type { Measure, Ranking } from './ranking';
-import type { Save } from './store';
+import type { NewEntry, Save } from './store';
 import {
   parseCount,
   parseDistance,
   parseTimeDigits,
+  formatTime,
   parseWeight,
   type DistanceUnit,
 } from './values';
@@ -32,6 +33,24 @@ export type NewPrFields = {
   date: string | null;
   notes: string;
 };
+
+/** A saved entry as the form shows it, so that saving it untouched changes none of its values. */
+export function fieldsFromEntry(name: string, entry: NewEntry): NewPrFields {
+  const text = (value: number | null) => (value === null ? '' : String(value));
+  return {
+    name,
+    // Only what the entry has, not what the exercise last used.
+    chosen: rememberedMeasures(MEASURES.filter((measure) => entry[measure] !== null)),
+    weight: text(entry.weight),
+    reps: entry.reps === null ? null : String(entry.reps),
+    time: entry.time === null ? '' : typeTime('', formatTime(entry.time)),
+    calories: text(entry.calories),
+    distance: text(entry.distance),
+    distanceUnit: entry.distanceUnit ?? 'm',
+    date: entry.date,
+    notes: entry.notes ?? '',
+  };
+}
 
 /**
  * The measures that are on: the chosen ones, the one a known exercise is ranked by, and Reps
@@ -129,9 +148,15 @@ export function typeTime(previous: string, text: string): string {
 
 /**
  * What to save, or null while something is missing or invalid. `fixed` is the ranking of the
- * exercise with this name, or the one picked for a new name. Null follows the default.
+ * exercise with this name, or the one picked for a new name. Null follows the default. `latest` is
+ * the last day the entry may have, if that isn't today.
  */
-export function toSave(fields: NewPrFields, fixed: Ranking | null, now: Date): Save | null {
+export function toSave(
+  fields: NewPrFields,
+  fixed: Ranking | null,
+  now: Date,
+  latest = localDate(now),
+): Save | null {
   const on = measuresOn(fields.chosen, fixed?.measure ?? null);
   const ranking = fixed ?? defaultRanking(on);
   if (cleanName(fields.name) === '' || !ranking) return null;
@@ -153,7 +178,7 @@ export function toSave(fields: NewPrFields, fixed: Ranking | null, now: Date): S
   const automatic = fields.reps === null && weight === null && ranking.measure !== 'reps';
   const distance = read('distance', fields.distance, parseDistance);
   const entry = {
-    date: entryDate(fields.date, localDate(now)),
+    date: entryDate(fields.date, latest),
     weight,
     reps: automatic ? null : read('reps', reps, parseCount),
     time: read('time', fields.time, parseTimeDigits),

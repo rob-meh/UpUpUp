@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
 import { formatDay } from './dates';
@@ -6,16 +6,18 @@ import type { Measure } from './ranking';
 import { formatEntry } from './score';
 import type { StoredEntry } from './store';
 
-export function HistoryRow({ entry, measure }: { entry: StoredEntry; measure: Measure }) {
+type Props = { entry: StoredEntry; measure: Measure; onPress: () => void };
+
+export function HistoryRow({ entry, measure, onPress }: Props) {
   return (
-    <View accessible testID="history-row" style={styles.row}>
+    <Pressable accessibilityRole="button" testID="history-row" onPress={onPress} style={styles.row}>
       <View style={styles.details}>
         <Text style={styles.date}>{formatDay(entry.date)}</Text>
         {/* In full: there is nowhere else to read them. */}
         <Text style={styles.notes}>{entry.notes ?? 'No notes'}</Text>
       </View>
       <Text style={styles.score}>{formatEntry(entry, measure)}</Text>
-    </View>
+    </Pressable>
   );
 }
 

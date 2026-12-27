@@ -7,6 +7,7 @@ import {
   loadExercise,
   loadExercises,
   saveEntry,
+  updateEntry,
   type NewEntry,
   type Save,
 } from './store';
@@ -238,4 +239,51 @@ test.each<[string, Partial<NewEntry>]>([
 
   expect(count(db, 'exercises')).toBe(0);
   expect(count(db, 'entries')).toBe(0);
+});
+
+const rows = (db: ReturnType<typeof emptyDatabase>) => ({
+  exercises: db.getAllSync('SELECT * FROM exercises ORDER BY id'),
+  entries: db.getAllSync('SELECT * FROM entries ORDER BY id'),
+});
+
+test('updating an entry changes only that row, and moves its exercise to the top', () => {
+  const db = emptyDatabase();
+  const first = saveEntry(db, squat(), 1000);
+  saveEntry(db, squat({ weight: 225 }), 2000);
+  saveEntry(db, squat({}, { name: 'Deadlift' }), 3000);
+  const before = rows(db);
+  const entry: NewEntry = { ...blank, date: '2026-02-01', weight: 320, reps: 2, notes: 'belt' };
+
+  updateEntry(db, first.exerciseId, first.entryId, entry, 4000);
+
+  const after = rows(db);
+  expect(after.exercises).toEqual(before.exercises);
+  expect(after.entries.slice(1)).toEqual(before.entries.slice(1));
+  const [squats] = loadExercises(db);
+  expect(squats!.name).toBe('Back Squat');
+  expect(squats!.entries.find(({ id }) => id === first.entryId)).toEqual({
+    ...entry,
+    id: first.entryId,
+    savedAt: 4000,
+  });
+  expect(headline(squats!.entries, byWeight)!.entry.weight).toBe(320);
+});
+
+test.each<[string, number, number, Partial<NewEntry>]>([
+  ['an unknown entry', 0, 99, { weight: 100, reps: 1 }],
+  ["another exercise's entry", 1, 0, { weight: 100, reps: 1 }],
+  ['no value for the ranked measure', 0, 0, { reps: 5 }],
+  ['a number that is not finite', 0, 0, { weight: Infinity, reps: 1 }],
+  ['a weight without reps', 0, 0, { weight: 100 }],
+])('refuses to update with %s', (_, exerciseOffset, entryOffset, values) => {
+  const db = emptyDatabase();
+  const { exerciseId, entryId } = saveEntry(db, squat(), 1000);
+  saveEntry(db, squat({}, { name: 'Deadlift' }), 2000);
+  const before = rows(db);
+
+  expect(() =>
+    updateEntry(db, exerciseId + exerciseOffset, entryId + entryOffset, { ...blank, ...values }),
+  ).toThrow();
+
+  expect(rows(db)).toEqual(before);
 });

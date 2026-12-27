@@ -46,7 +46,19 @@ export function ExerciseScreen() {
       <FlatList
         data={exercise.entries}
         keyExtractor={(entry) => String(entry.id)}
-        renderItem={({ item }) => <HistoryRow entry={item} measure={measure} />}
+        renderItem={({ item }) => (
+          <HistoryRow
+            entry={item}
+            measure={measure}
+            // `navigate`, not `push`: a double tap must not open two forms.
+            onPress={() =>
+              router.navigate({
+                pathname: '/new-pr',
+                params: { exercise: String(exercise.id), entry: String(item.id) },
+              })
+            }
+          />
+        )}
         ListHeaderComponent={
           <View>
             <BestCards bests={bestsByGroup(exercise.entries, exercise.ranking)} measure={measure} />

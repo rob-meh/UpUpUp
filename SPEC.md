@@ -70,6 +70,9 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - Exercise suggestions appear once you start typing, match anywhere in the name, list the most recently saved first, and show at most 4
 - Remember each exercise's chosen measures. When the name is a known exercise's, typed or picked from the suggestions, its last used measures replace the ones that were on. A measure with a value already typed stays on, and can still be turned off. A measure you typed in and then turned off stays off when the name changes, unless the exercise is ranked by it. Remembered Reps with Weight counts as the Reps that Weight turned on
 - Cancel and Save; Save is disabled until there is a name and the ranked measure
+- When editing an entry, the chips on are the measures it has values for. Turning a chip off removes that value on Save, without confirmation
+- Editing an entry doesn't change the measures remembered for the next New PR
+- An entry dated after today, because the phone has since moved west, keeps its date when edited
 - Entries that are not bests are still saved
 
 Entering values:
