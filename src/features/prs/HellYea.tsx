@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
+import { Flames } from './Flames';
 
 const { showMs, ignoreTapsMs, popMs, popFrom, text } = sizes.hellYea;
 const LABEL = 'HELL YEA!';
@@ -56,6 +57,8 @@ export function HellYea({ reduceMotion, onDone }: Props) {
     <View testID="hell-yea" accessibilityViewIsModal style={styles.overlay}>
       {/* Dark clock and battery, to read on orange. */}
       <StatusBar style="dark" />
+      {/* First, so they are drawn behind the text. */}
+      <Flames reduceMotion={reduceMotion} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={LABEL}

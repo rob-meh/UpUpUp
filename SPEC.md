@@ -110,6 +110,7 @@ Entering values:
 - Full-screen orange with big dark text and a vibration. It goes away after about 2 seconds or on a tap, and lands on the exercise screen
 - Taps in the first 0.5 seconds are ignored, so a double tap on Save doesn't skip it
 - The text pops in. With Reduce Motion on, it just appears
+- Flames shoot up from the bottom of the screen, behind the text, and flicker until it goes away. They never delay a tap or the exercise screen. With Reduce Motion on, they show but stand still
 
 ## 5. Counter tab
 A switch between two modes. Each keeps its own state until reset, including after closing the app, and the tab reopens in the mode last used. No history, no timer. The screen stays awake only while this tab is open.

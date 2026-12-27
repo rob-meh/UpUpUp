@@ -5,6 +5,7 @@ import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 
 import { openAppDatabase } from '../../db/database';
 import { sizes } from '../../ui/theme';
+import { FLAMES, FLAMES_MS, LAYERS, REST } from './flames';
 import { loadExercises, saveEntry } from './store';
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -250,4 +251,79 @@ test('with Reduce Motion on, the text just appears', async () => {
   await save('Back Squat', '320');
 
   expect(scaleOfText()).toEqual([{ scale: 1 }]);
+});
+
+/** Watches the one animation that moves the flames. `restore` it at the end. */
+function watchFlames() {
+  const { timing } = Animated;
+  const start = jest.fn();
+  const stop = jest.fn();
+  const spy = jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
+    const animation = timing(value, config);
+    if (config.toValue !== FLAMES_MS) return animation;
+    return {
+      ...animation,
+      start: (callback) => {
+        start(config);
+        animation.start(callback);
+      },
+      stop: () => {
+        stop();
+        animation.stop();
+      },
+    };
+  });
+  return { start, stop, restore: () => spy.mockRestore() };
+}
+
+// They are hidden from VoiceOver, so they have to be asked for.
+const flames = () => screen.queryByTestId('flames', { includeHiddenElements: true });
+const everyFlame = () => screen.getAllByTestId('flame', { includeHiddenElements: true });
+
+test('flames shoot up behind the text and end with it', async () => {
+  const { start, stop, restore } = watchFlames();
+  store('Back Squat', 315);
+  await openForm();
+  expect(flames()).toBeNull();
+
+  await save('Back Squat', '320');
+
+  expect(everyFlame()).toHaveLength(FLAMES.length * Object.keys(LAYERS).length);
+  // One native animation, long enough to still run while the exercise slides in.
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(start).toHaveBeenCalledWith(
+    expect.objectContaining({ duration: FLAMES_MS, useNativeDriver: true }),
+  );
+  // Drawn before the text, so behind it. Never in the way of a tap or VoiceOver.
+  const drawn = overlay()!.children;
+  expect(drawn.indexOf(flames()!)).toBe(0);
+  expect(drawn.indexOf(button('HELL YEA!'))).toBe(1);
+  expect(flames()).toHaveProp('pointerEvents', 'none');
+  expect(screen.queryByTestId('flames')).toBeNull();
+
+  expect(stop).not.toHaveBeenCalled();
+  await wait(2000);
+  expect(flames()).toBeNull();
+  expect(stop).toHaveBeenCalledTimes(1);
+  restore();
+});
+
+test('with Reduce Motion on, the flames stand still', async () => {
+  const { start, restore } = watchFlames();
+  reduceMotionSetting.mockResolvedValue(true);
+  store('Back Squat', 315);
+  await openForm();
+
+  await save('Back Squat', '320');
+
+  expect(start).not.toHaveBeenCalled();
+  expect(everyFlame()).toHaveLength(FLAMES.length * Object.keys(LAYERS).length);
+  for (const flame of everyFlame()) {
+    expect(StyleSheet.flatten(flame.props.style).transform).toEqual([
+      { translateY: 0 },
+      { scaleX: expect.any(Number) },
+      { scaleY: REST.stretch },
+    ]);
+  }
+  restore();
 });

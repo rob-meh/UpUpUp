@@ -8,6 +8,10 @@ export const colors = {
   mutedText: '#A6ABB3', // also inactive tabs
   accent: '#FF7A1A',
   onAccent: '#0E0F11',
+  // "HELL YEA!" text (onAccent) can sit on any of these.
+  flameOuter: '#E8330C',
+  flameInner: '#FFC21A',
+  flameCore: '#FFE98A',
   border: '#6B717B', // inputs, chips, Grid lines
   tabBarBorder: '#2A2D33',
   barbellShaft: '#8B919A', // shaft and sleeve
