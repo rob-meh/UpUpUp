@@ -1,4 +1,4 @@
-import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import { PLATES, type Plate } from './plateMath';
 
@@ -7,6 +7,14 @@ const add = (plate: Plate) => fireEvent.press(button(`Add ${plate} lb plate`));
 const remove = (plate: Plate) => fireEvent.press(button(`Remove ${plate} lb plate`));
 const total = () => screen.getByTestId('total');
 const card = (plate: Plate) => within(screen.getByTestId(`plate-${plate}`));
+
+// Taps that all land before the screen renders again.
+const tapFast = (name: string, times: number) => {
+  const { onClick } = button(name).props;
+  return act(() => {
+    for (let tap = 0; tap < times; tap++) onClick({ stopPropagation() {} });
+  });
+};
 
 const open = () => renderRouter('./src/app', { initialUrl: '/plates' });
 
@@ -58,6 +66,26 @@ test('a count stays between 0 and 10', async () => {
   expect(total()).toHaveTextContent('245 lb');
   expect(card(10).getByText('10 per side')).toBeOnTheScreen();
   expect(button('Add 10 lb plate')).toBeDisabled();
+});
+
+test('fast taps are all counted, and still stop at 10', async () => {
+  await open();
+
+  await tapFast('Add 45 lb plate', 12);
+
+  expect(total()).toHaveTextContent('945 lb');
+
+  await tapFast('Remove 45 lb plate', 3);
+
+  expect(total()).toHaveTextContent('675 lb');
+});
+
+test('VoiceOver reads a plate and its count together', async () => {
+  await open();
+
+  await add(45);
+
+  expect(screen.getByLabelText('45 lb plate, 1 per side')).toBeOnTheScreen();
 });
 
 test('Clear returns to the empty bar', async () => {

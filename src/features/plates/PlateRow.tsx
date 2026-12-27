@@ -9,7 +9,12 @@ export function PlateRow({ plate, count, onAdd, onRemove }: Props) {
   return (
     <View testID={`plate-${plate}`} style={styles.row}>
       <Step sign="−" label={`Remove ${plate} lb plate`} disabled={count <= 0} onPress={onRemove} />
-      <View style={styles.middle}>
+      {/* VoiceOver reads the name and count as one. Not the whole card: that would hide − and +. */}
+      <View
+        accessible
+        accessibilityLabel={`${plate} lb plate, ${count} per side`}
+        style={styles.middle}
+      >
         <Text style={styles.name}>{plate}</Text>
         <Text style={styles.count}>{count} per side</Text>
       </View>
