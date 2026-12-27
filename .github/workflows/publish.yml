@@ -2,14 +2,14 @@ name: Publish
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/issue-60-publish-gate]
 
 permissions:
   contents: read
 
 # One publish at a time. A running one finishes, and only the newest waiting commit runs next
 concurrency:
-  group: publish-main
+  group: publish-test
   cancel-in-progress: false
 
 jobs:
@@ -36,14 +36,4 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Publish update
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        # --channel creates the `main` channel and branch the first time; the address in the
-        # README needs the channel. --json keeps the dashboard summary out of this public log
-        run: >-
-          eas update
-          --channel main
-          --message "$GITHUB_SHA"
-          --platform ios
-          --json
-          --non-interactive
+        run: echo 'TEST ONLY, nothing is published'
