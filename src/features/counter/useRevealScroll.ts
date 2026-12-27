@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { type ScrollViewInstance } from 'react-native';
 
-import { offsetToReveal } from './gridScroll';
+import { clampOffset, offsetToReveal } from './gridScroll';
 
 type Options = {
   axis: 'x' | 'y';
@@ -35,6 +35,17 @@ export function useRevealScroll({ axis, itemSize, gap }: Options) {
     [axis, itemSize, gap],
   );
 
+  /** For content that has shrunk: scrolls back if the offset is now past its end. */
+  const clamp = useCallback(
+    (contentLength: number) => {
+      const target = clampOffset(offset.current, contentLength, viewport.current);
+      if (target === offset.current) return;
+      offset.current = target;
+      ref.current?.scrollTo({ [axis]: target, animated: false });
+    },
+    [axis],
+  );
+
   /** Takes note of where the user has scrolled to. */
   const scrolled = useCallback((to: number) => {
     offset.current = to;
@@ -47,5 +58,5 @@ export function useRevealScroll({ axis, itemSize, gap }: Options) {
     return true;
   }, []);
 
-  return { ref, reveal, scrolled, measured };
+  return { ref, reveal, clamp, scrolled, measured };
 }

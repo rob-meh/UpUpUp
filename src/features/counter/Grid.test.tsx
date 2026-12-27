@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import Storage from 'expo-sqlite/kv-store';
-import { Dimensions, ScrollView } from 'react-native';
+import { Alert, type AlertButton, Dimensions, ScrollView } from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
 
@@ -58,6 +58,8 @@ beforeEach(() => {
   scrollTo.mockClear();
   Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 } });
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 test('starts with two blank columns, one round and the first cell selected', async () => {
   await open();
@@ -619,4 +621,177 @@ test('a Grid shown again scrolls sideways to the selected cell', async () => {
   await grown(5);
 
   expect(lastSideScroll()).toEqual(scrolledAcross(60));
+});
+
+/** Watches the iPhone's confirmation, which tests can't show or tap. */
+function watchAlert() {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const choose = async (text: string) => {
+    const buttons: AlertButton[] = alert.mock.lastCall?.[2] ?? [];
+    const chosen = buttons.find((one) => one.text === text);
+    expect(chosen).toBeDefined();
+    await act(() => chosen?.onPress?.());
+  };
+  return { alert, choose };
+}
+
+// Press and hold.
+async function hold(column: number) {
+  await touchStart(nameButton(column));
+  await fireEvent(nameButton(column), 'longPress');
+}
+
+async function name(column: number, text: string) {
+  await editName(column);
+  await typeName(column, text);
+  await done(column);
+}
+
+test('holding a name asks, and Cancel keeps the column', async () => {
+  const { alert, choose } = watchAlert();
+  await open();
+  await name(1, 'WB');
+  await press('5', 'Next', '7');
+
+  await hold(1);
+  expect(alert.mock.lastCall?.slice(0, 2)).toEqual(['Remove WB?', 'Its numbers will be deleted.']);
+  noNameField();
+  await choose('Cancel');
+
+  expect(nameButton(1)).toHaveAccessibleName('Column 1 name, WB');
+  expect(button('Round 1, WB, 5')).toBeOnTheScreen();
+  expectCell(1, 2, '7');
+});
+
+test('Remove drops the name and numbers, and updates the totals', async () => {
+  const { alert, choose } = watchAlert();
+  await open();
+  await addColumns(1);
+  await name(2, 'HPC');
+  await press('5', 'Next', '7', 'Next', '9', 'Next', '1', 'Next', '2');
+
+  await hold(2);
+  expect(alert.mock.lastCall?.[0]).toBe('Remove HPC?');
+  await choose('Remove');
+
+  expect(screen.queryByText('HPC')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Column 3 name/ })).not.toBeOnTheScreen();
+  expectCell(1, 1, '5');
+  expectCell(1, 2, '9');
+  expectCell(2, 1, '1');
+  expectCell(2, 2, 'blank');
+  expect(roundTotal(1)).toHaveTextContent('14', { exact: true });
+  expect(roundTotal(2)).toHaveTextContent('1', { exact: true });
+  expect(grandTotal()).toHaveTextContent('15', { exact: true });
+});
+
+test('removing the selected last column selects the one before it', async () => {
+  const { alert, choose } = watchAlert();
+  await open();
+  await press('5', 'Next', '7');
+
+  await hold(2);
+  expect(alert.mock.lastCall?.[0]).toBe('Remove Ex 2?');
+  await choose('Remove');
+
+  expect(cell(1, 1)).toBeSelected();
+  await press('3');
+  expectCell(1, 1, '3');
+});
+
+test('the only column cannot be removed, and holding it does not edit it', async () => {
+  const { alert, choose } = watchAlert();
+  await open();
+  await hold(2);
+  await choose('Remove');
+  alert.mockClear();
+
+  expect(nameButton(1).props.accessibilityHint).toBeUndefined();
+  await hold(1);
+
+  expect(alert).not.toHaveBeenCalled();
+  noNameField();
+  expect(nameButton(1)).toBeOnTheScreen();
+});
+
+test('holding a name while another is typed keeps what was typed', async () => {
+  const { choose } = watchAlert();
+  await open();
+  await editName(1);
+  await typeName(1, 'WB ');
+
+  await hold(2);
+  await choose('Remove');
+
+  noNameField();
+  expect(nameButton(1)).toHaveAccessibleName('Column 1 name, WB');
+});
+
+test('going from 5 columns to 4 while scrolled sideways scrolls back to the start', async () => {
+  const { choose } = watchAlert();
+  await open();
+  await addColumns(3);
+  await grown(5);
+  await fireEvent.scroll(columns(), { nativeEvent: { contentOffset: { x: 60 } } });
+  scrollTo.mockClear();
+
+  await hold(3);
+  await choose('Remove');
+  await grown(4);
+
+  expect(sideScrolls()).toEqual([scrolledAcross(0)]);
+});
+
+// The selection is in column 1 or 7, and the columns are scrolled to the other end.
+test.each([
+  ['an earlier column', 0, 6, 2, []],
+  ['a later column', 0, 0, 6, []],
+  ['the selected column', 120, 0, 1, []],
+  ['a column while at the far end', 180, 6, 3, [scrolledAcross(120)]],
+])('removing %s does not scroll to the selection', async (_, x, nexts, column, scrolls) => {
+  const { choose } = watchAlert();
+  await open();
+  await layOut();
+  await addColumns(5);
+  await grown(7);
+  for (let i = 0; i < nexts; i += 1) await tap('Next');
+  await fireEvent.scroll(columns(), { nativeEvent: { contentOffset: { x } } });
+  scrollTo.mockClear();
+
+  await hold(column);
+  await choose('Remove');
+  await grown(6);
+
+  expect(scrollTo.mock.calls).toEqual(scrolls);
+});
+
+test('after a removal, Next scrolls to the selection again', async () => {
+  const { choose } = watchAlert();
+  await open();
+  await addColumns(5);
+  await grown(7);
+  await hold(7);
+  await choose('Remove');
+  await grown(6);
+  scrollTo.mockClear();
+
+  await press('Next', 'Next', 'Next', 'Next');
+
+  expect(sideScrolls()).toEqual([scrolledAcross(60)]);
+});
+
+test('removing the selected column leaves the rounds where they were scrolled', async () => {
+  const { choose } = watchAlert();
+  await open();
+  await layOut();
+  await addColumns(1);
+  // Twelve cells on: round 5, first column.
+  for (let i = 0; i < 12; i += 1) await tap('Next');
+  await fireEvent.scroll(rounds(), { nativeEvent: { contentOffset: { y: 0 } } });
+  scrollTo.mockClear();
+
+  await hold(1);
+  await choose('Remove');
+
+  expect(scrollTo).not.toHaveBeenCalled();
 });

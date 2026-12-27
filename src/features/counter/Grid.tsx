@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import {
+  Alert,
   Animated,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -29,6 +30,7 @@ import {
   displayName,
   type Grid as GridState,
   grandTotal,
+  removeColumn,
   renameColumn,
   roundTotal,
   selectCell,
@@ -57,6 +59,7 @@ export function Grid({ grid, setGrid }: Props) {
   const {
     ref: columns,
     reveal: revealColumn,
+    clamp: clampColumns,
     scrolled: columnsScrolled,
     measured: columnsMeasured,
   } = useRevealScroll({ axis: 'x', itemSize: width, gap: sizes.grid.columnGap });
@@ -66,6 +69,8 @@ export function Grid({ grid, setGrid }: Props) {
   const columnsContentWidth = useRef(0);
   // Set by +, until the new column has been scrolled into view.
   const added = useRef(false);
+  // Set by Remove, until the new grid is drawn: removing a column doesn't scroll to the selection.
+  const removing = useRef(false);
 
   // The round numbers and round totals are outside the rounds' ScrollView and follow it,
   // on the native side so that they don't lag behind.
@@ -102,14 +107,36 @@ export function Grid({ grid, setGrid }: Props) {
   }, [editing, finish, onTouchAway]);
 
   // On each new selection, not on typing or adding a column, which keep `selected` the same
-  // object.
-  useEffect(() => revealRow(round, false), [revealRow, round, grid.selected]);
+  // object. Removing a column can change it too, and is skipped.
+  useEffect(() => {
+    if (!removing.current) revealRow(round, false);
+  }, [revealRow, round, grid.selected]);
   useEffect(() => {
     columnsMeasured(columnsViewport(window.width));
-    revealColumn(selectedColumn, false);
+    if (!removing.current) revealColumn(selectedColumn, false);
   }, [revealColumn, columnsMeasured, window.width, selectedColumn, grid.selected]);
+  // After the two above, so that both see it.
+  useEffect(() => {
+    removing.current = false;
+  }, [grid]);
 
   const names = grid.columns.map(displayName);
+
+  function confirmRemove(column: number) {
+    // The last column stays.
+    if (count === 1) return;
+    Alert.alert(`Remove ${names[column]}?`, 'Its numbers will be deleted.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          removing.current = true;
+          setGrid((current) => removeColumn(current, column));
+        },
+      },
+    ]);
+  }
 
   return (
     <View style={styles.grid}>
@@ -156,10 +183,15 @@ export function Grid({ grid, setGrid }: Props) {
             if (scrollsSideways) revealColumn(selectedColumn, true);
           }}
           onContentSizeChange={(contentWidth) => {
-            if (contentWidth === columnsContentWidth.current) return;
+            const before = columnsContentWidth.current;
+            if (contentWidth === before) return;
             columnsContentWidth.current = contentWidth;
+            // A column was removed: stay put, but not past the end.
+            if (contentWidth < before) clampColumns(contentWidth);
             // Only now is there room to scroll to a new column.
-            if (scrollsSideways) revealColumn(added.current ? count - 1 : selectedColumn, true);
+            else if (scrollsSideways) {
+              revealColumn(added.current ? count - 1 : selectedColumn, true);
+            }
             added.current = false;
           }}
         >
@@ -172,9 +204,11 @@ export function Grid({ grid, setGrid }: Props) {
                   width={width}
                   name={name}
                   editing={editing === column}
+                  removable={count > 1}
                   onEdit={() => setEditing(column)}
                   onChangeName={(text) => setGrid((current) => renameColumn(current, column, text))}
                   onFinish={() => finish(column)}
+                  onRemove={() => confirmRemove(column)}
                 />
               ))}
             </View>

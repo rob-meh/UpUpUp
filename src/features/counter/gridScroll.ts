@@ -20,3 +20,8 @@ export function offsetToReveal(index: number, { itemSize, gap, offset, viewport 
   const end = start + itemSize;
   return end > offset + viewport ? end - viewport : null;
 }
+
+/** The offset to keep after the content has shrunk: no further than its end. */
+export function clampOffset(offset: number, contentLength: number, viewport: number): number {
+  return Math.max(0, Math.min(offset, contentLength - viewport));
+}
