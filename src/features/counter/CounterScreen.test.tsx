@@ -177,3 +177,97 @@ test('tapping the Counter tab again cancels Reset', async () => {
 
   expect(button('Reset')).toBeOnTheScreen();
 });
+
+const custom = () => button('Custom step per tap');
+const field = () => screen.getByLabelText('Custom step');
+const queryField = () => screen.queryByLabelText('Custom step');
+const type = (text: string) => fireEvent.changeText(field(), text);
+
+// Opens the Counter and the custom field, with 5 as the step before.
+async function openCustom() {
+  await open();
+  await tap(chip('5'));
+  await tap(custom());
+}
+
+test('Custom opens an empty number field, with only Custom selected', async () => {
+  await openCustom();
+
+  expect(field()).toHaveProp('keyboardType', 'number-pad');
+  expect(field()).toHaveProp('maxLength', 3);
+  expect(field()).toHaveProp('placeholder', '5');
+  expect(custom()).toBeSelected();
+  expect(chip('5')).not.toBeSelected();
+});
+
+test('a custom step shows on the big button and is added', async () => {
+  await openCustom();
+
+  await type('4');
+  await type('40');
+  expect(button('+40')).toBeOnTheScreen();
+  await tap(button('Done'));
+
+  expect(queryField()).not.toBeOnTheScreen();
+  expect(custom()).toBeSelected();
+  await tap(button('+40'));
+  expect(count()).toHaveTextContent('40', { exact: true });
+});
+
+test.each([
+  ['nothing', []],
+  ['0', ['0']],
+  ['a number that is then erased', ['4', '40', '4', '']],
+])('typing %s keeps the previous step', async (_, texts) => {
+  await openCustom();
+
+  for (const text of texts) await type(text);
+  await tap(button('Done'));
+
+  expect(button('+5')).toBeOnTheScreen();
+  expect(chip('5')).toBeSelected();
+  expect(custom()).not.toBeSelected();
+});
+
+test('the add button closes the field and adds the typed step', async () => {
+  await openCustom();
+  await type('40');
+
+  await tap(button('+40'));
+
+  expect(queryField()).not.toBeOnTheScreen();
+  expect(count()).toHaveTextContent('40', { exact: true });
+});
+
+test('Undo closes the field and takes back the last tap', async () => {
+  await open();
+  await tap(button('+1'));
+  await tap(custom());
+
+  await tap(button('Undo'));
+
+  expect(queryField()).not.toBeOnTheScreen();
+  expect(count()).toHaveTextContent('0', { exact: true });
+});
+
+test('a preset chip closes the field and takes over from the typed step', async () => {
+  await openCustom();
+  await type('40');
+
+  await tap(chip('10'));
+
+  expect(queryField()).not.toBeOnTheScreen();
+  expect(button('+10')).toBeOnTheScreen();
+  expect(chip('10')).toBeSelected();
+  expect(custom()).not.toBeSelected();
+});
+
+test('tapping Custom again mid-entry still restores the original step', async () => {
+  await openCustom();
+  await type('40');
+
+  await tap(custom());
+  await type('');
+
+  expect(button('+5')).toBeOnTheScreen();
+});

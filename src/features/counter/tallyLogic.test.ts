@@ -1,4 +1,4 @@
-import { addStep, createTally, reset, selectStep, STEPS, undo } from './tallyLogic';
+import { addStep, createTally, parseStep, reset, selectStep, STEPS, undo } from './tallyLogic';
 
 test('starts at zero with a step of 1', () => {
   expect(createTally()).toEqual({ count: 0, step: 1, history: [] });
@@ -65,4 +65,16 @@ test('undo and reset leave the old tally unchanged', () => {
   reset(before);
 
   expect(before).toEqual({ count: 1, step: 1, history: [1] });
+});
+
+test.each([
+  ['1', 1],
+  ['999', 999],
+  ['007', 7],
+])('a custom step of %j is %d', (text, step) => {
+  expect(parseStep(text)).toBe(step);
+});
+
+test.each(['', '0', '000', '1.5', '-3', '1000'])('%j is not a custom step', (text) => {
+  expect(parseStep(text)).toBeNull();
 });

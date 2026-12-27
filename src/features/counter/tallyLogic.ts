@@ -2,6 +2,15 @@
 
 export const STEPS = [1, 5, 10, 25] as const;
 
+const MAX_STEP = 999;
+
+/** A typed custom step: a whole number from 1 to 999, or null if it isn't one. */
+export function parseStep(text: string): number | null {
+  if (!/^\d+$/.test(text)) return null;
+  const step = Number(text);
+  return step >= 1 && step <= MAX_STEP ? step : null;
+}
+
 export type TallyState = {
   count: number;
   /** What one tap adds. */
