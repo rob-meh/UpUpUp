@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useNavigation } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SecondaryButton } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
@@ -19,11 +20,28 @@ const ROWS: readonly (readonly [Plate, Plate])[] = [
   [5, 2.5],
 ];
 
+/** How long typing must pause before VoiceOver reads the message. */
+const ANNOUNCE_DELAY_MS = 1000;
+
 export function PlatesScreen() {
   const [{ target, perSide, message }, setState] = useState(EMPTY);
 
   // Passing the function, not its result, reads storage only on the first render.
   const [bar, setBar] = useState<Bar>(loadBar);
+
+  // VoiceOver stays on the target box while typing, so the message has to be read out.
+  // Each keystroke changes the target, which starts the wait again.
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => {
+      // Tabs stay mounted: say nothing if another one is showing by now.
+      if (!navigation.isFocused()) return;
+      // Queued, so that it doesn't cut off VoiceOver reading the key just typed.
+      AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+    }, ANNOUNCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [message, target, navigation]);
 
   function chooseBar(choice: Bar) {
     setBar(choice);

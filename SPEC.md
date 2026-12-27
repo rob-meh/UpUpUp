@@ -157,6 +157,7 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 - If the target is below the bar weight, say so and show the empty bar: "Below the 45 lb bar" (naming the current bar)
 - Targets go up to 1,000 lb, with up to one decimal place. Above that, show the empty bar and say "More than the bar can hold"
 - Erasing the target box keeps the current plates
+- VoiceOver reads the message once typing pauses, not at every keystroke
 
 | Target | Bar | Per side | Result |
 |---|---|---|---|
