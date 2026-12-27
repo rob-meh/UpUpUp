@@ -18,7 +18,6 @@ import { Chip } from '../../ui/Chip';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { colors, sizes } from '../../ui/theme';
-import { useReduceMotion } from '../../ui/usePressFeedback';
 import { DateField } from './DateField';
 import { parseLocalDate } from './dates';
 import { HellYea } from './HellYea';
@@ -90,8 +89,6 @@ export function NewPrScreen() {
   const repsInput = useRef<ComponentRef<typeof TextInput>>(null);
   // The exercise a new best was just saved to, while "HELL YEA!" shows.
   const [celebrating, setCelebrating] = useState<number | null>(null);
-  // Asked for here, so the answer is in before "HELL YEA!" shows.
-  const reduceMotion = useReduceMotion();
   // A second tap, on Save, Cancel or Delete, can land before the screen has closed.
   const closed = useRef(false);
 
@@ -415,9 +412,7 @@ export function NewPrScreen() {
           </View>
         </Screen>
       </KeyboardAvoidingView>
-      {celebrating !== null && (
-        <HellYea reduceMotion={reduceMotion} onDone={() => land(celebrating)} />
-      )}
+      {celebrating !== null && <HellYea onDone={() => land(celebrating)} />}
     </View>
   );
 }

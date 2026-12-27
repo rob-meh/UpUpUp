@@ -129,15 +129,17 @@ test('a finger that slides off raises the key without calling onPress', async ()
   expect(onPress).not.toHaveBeenCalled();
 });
 
-test('with Reduce Motion on, the key darkens without moving', async () => {
-  jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValueOnce(true);
+test('with Reduce Motion on, the key still travels down', async () => {
+  const setting = jest.mocked(AccessibilityInfo.isReduceMotionEnabled);
+  setting.mockResolvedValueOnce(true);
   await render(<MainButton label="Save" onPress={jest.fn()} />);
 
   await fireEvent(button(), 'pressIn');
   await settle();
 
-  expect(face().props.style.transform).toBeUndefined();
-  expect(shade()).toHaveStyle({ opacity: 0.3 });
+  expect(face()).toHaveStyle(down);
+  expect(shade()).toHaveStyle({ opacity: 0.14 });
+  expect(setting).not.toHaveBeenCalled();
 });
 
 test('a disabled main button does not move or vibrate on touch-down', async () => {

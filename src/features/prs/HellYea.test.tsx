@@ -14,7 +14,7 @@ const type = (label: string, text: string) =>
 const overlay = () => screen.queryByTestId('hell-yea');
 const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
 const vibrate = jest.spyOn(Haptics, 'notificationAsync');
-// Already a mock in React Native's Jest setup, so it is set back rather than restored.
+// Reports Reduce Motion as on throughout: the app must ignore it (SPEC.md section 3).
 const reduceMotionSetting = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled');
 const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
 const scaleOfText = () =>
@@ -43,7 +43,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   vibrate.mockClear();
   announce.mockClear();
-  reduceMotionSetting.mockResolvedValue(false);
+  reduceMotionSetting.mockClear().mockResolvedValue(true);
 });
 
 /** Opens the New PR form from the list, or from an exercise's screen. */
@@ -215,7 +215,7 @@ test('leaving the form while it shows stops the timer', async () => {
   expect(app.getPathname()).toBe('/');
 });
 
-test('the text pops in to full size', async () => {
+test('with Reduce Motion on, the text still pops in to full size', async () => {
   // The native driver runs the animation outside JavaScript, so the drawn size never changes in a
   // test. What can be checked is that the animation to full size is started.
   const { timing } = Animated;
@@ -241,16 +241,6 @@ test('the text pops in to full size', async () => {
   expect(scaleOfText()).toEqual([{ scale: sizes.hellYea.popFrom }]);
   expect(started).toHaveBeenCalledWith(1);
   spy.mockRestore();
-});
-
-test('with Reduce Motion on, the text just appears', async () => {
-  reduceMotionSetting.mockResolvedValue(true);
-  store('Back Squat', 315);
-  await openForm();
-
-  await save('Back Squat', '320');
-
-  expect(scaleOfText()).toEqual([{ scale: 1 }]);
 });
 
 /** Watches the one animation that moves the fire. `restore` it at the end. */
@@ -281,7 +271,7 @@ const hidden = { includeHiddenElements: true };
 const flames = () => screen.queryByTestId('flames', hidden);
 const fire = () => screen.getByTestId('fire', hidden);
 
-test('fire blasts up behind the text once its picture is loaded, and ends with it', async () => {
+test('with Reduce Motion on, fire and embers still blast up behind the text, and end with it', async () => {
   const { start, stop, restore } = watchFire();
   store('Back Squat', 315);
   await openForm();
@@ -332,21 +322,16 @@ test('a picture that never says it loaded still burns, and delays nothing', asyn
   await expectExercise(app, id, 'Back Squat', 2);
 });
 
-test('with Reduce Motion on, the fire stands still', async () => {
-  const { start, restore } = watchFire();
-  reduceMotionSetting.mockResolvedValue(true);
+test('the Reduce Motion setting is never read', async () => {
+  const listen = jest.spyOn(AccessibilityInfo, 'addEventListener');
   store('Back Squat', 315);
   await openForm();
 
   await save('Back Squat', '320');
-  await fireEvent(fire(), 'load');
   await wait(500);
 
-  expect(start).not.toHaveBeenCalled();
-  expect(StyleSheet.flatten(fire().props.style).transform).toEqual([
-    { translateX: expect.any(Number) },
-    { translateY: expect.any(Number) },
-  ]);
-  expect(screen.queryAllByTestId('ember', hidden)).toEqual([]);
-  restore();
+  expect(overlay()).toBeOnTheScreen();
+  expect(reduceMotionSetting).not.toHaveBeenCalled();
+  expect(listen).not.toHaveBeenCalledWith('reduceMotionChanged', expect.anything());
+  listen.mockRestore();
 });
