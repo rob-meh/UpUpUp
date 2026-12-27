@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, sizes } from './theme';
+import { TouchAwayContext } from './touchAway';
 
 type Props = {
   title: string;
@@ -15,14 +16,31 @@ export function Screen({ title, above, children }: Props) {
   // Space taken by the notch or Dynamic Island differs between iPhones.
   const insets = useSafeAreaInsets();
 
+  const [touchListeners] = useState(() => new Set<() => void>());
+  const onTouchAway = useCallback(
+    (listener: () => void) => {
+      touchListeners.add(listener);
+      return () => {
+        touchListeners.delete(listener);
+      };
+    },
+    [touchListeners],
+  );
+
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
-      {above}
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      {children}
-    </View>
+    <TouchAwayContext.Provider value={onTouchAway}>
+      <View
+        // Hears every touch on the screen, including those on its buttons.
+        onTouchStart={() => touchListeners.forEach((listener) => listener())}
+        style={[styles.screen, { paddingTop: insets.top + 12 }]}
+      >
+        {above}
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+        {children}
+      </View>
+    </TouchAwayContext.Provider>
   );
 }
 

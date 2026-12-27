@@ -111,6 +111,8 @@ Reset needs a second tap to confirm, in both modes. After the first tap the butt
 ### 5.1 Tally
 - One large count and a large `+N` button
 - Step chips: 1, 5, 10, 25, Custom (whole number, 1 to 999); remember the last step
+- Custom opens a number field in place of the count, with a Done button. An empty or invalid entry keeps the previous step
+- The chip always reads "Custom": it does not remember the last custom number
 - Undo reverses the last tap, even if the step has changed since. It can be repeated back to zero, and still works after closing the app
 
 ### 5.2 Grid (digital whiteboard)
