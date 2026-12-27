@@ -1,23 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { colors, sizes } from '../../ui/theme';
-import { FLAMES, FLAMES_MS, flameKeyframes, LAYERS, placeFlame, REST, RISE_MS } from './flames';
+import {
+  EMBERS,
+  emberKeyframes,
+  FIRE_HEIGHT,
+  FIRE_MS,
+  fireKeyframes,
+  fireSize,
+  FRAME_COUNT,
+  FRAME_MS,
+  frameOffset,
+  LOOP_TO,
+  PLAYED,
+  SHEET,
+  STILL_FRAME,
+} from './flames';
 
 const SCREENS = [
   { width: 375, height: 667 },
   { width: 390, height: 844 },
 ];
-// Every flame in every layer on every screen, with its movement.
-const all = SCREENS.flatMap((screen) =>
-  Object.values(LAYERS).flatMap((layer) =>
-    FLAMES.map((flame) => {
-      const place = placeFlame(flame, layer, screen);
-      const moves = flameKeyframes(flame, layer, place.height);
-      // How far each moment's tip is above the bottom edge. A lean only lowers it.
-      const below = place.height - flame.peak * layer.height * screen.height;
-      const tips = moves.times.map((_, i) => place.height * moves.stretch[i]! - moves.down[i]!);
-      return { screen, layer, flame, place, moves, tips: tips.map((tip) => tip - below), below };
-    }),
-  ),
-);
+const ascending = (times: number[]) => times.every((time, i) => i === 0 || time > times[i - 1]!);
 
 /** WCAG contrast of two hex colors. */
 function contrast(a: string, b: string) {
@@ -32,77 +37,78 @@ function contrast(a: string, b: string) {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
-test('the times go up from 0 to the end, with a value for each', () => {
-  for (const { moves } of all) {
-    expect(moves.times[0]).toBe(0);
-    expect(moves.times.at(-1)).toBe(FLAMES_MS);
-    expect(moves.times.every((time, i) => i === 0 || time > moves.times[i - 1]!)).toBe(true);
-    for (const values of [moves.down, moves.stretch, moves.lean]) {
-      expect(values).toHaveLength(moves.times.length);
-      expect(values.every(Number.isFinite)).toBe(true);
-    }
+test('the picture has the size that the frames are cut from', () => {
+  const file = readFileSync(join(__dirname, 'fire.webp'));
+  expect(file.toString('latin1', 8, 16)).toBe('WEBPVP8X');
+  const { columns, rows, frame, gutter } = SHEET;
+  expect(file.readUIntLE(24, 3) + 1).toBe(columns * (frame.width + 2 * gutter));
+  expect(file.readUIntLE(27, 3) + 1).toBe(rows * (frame.height + 2 * gutter));
+  // It ships with the app.
+  expect(file.length).toBeLessThan(1.5 * 1024 * 1024);
+});
+
+test('it plays every frame once, then repeats the burn without the blast', () => {
+  expect(PLAYED.slice(0, FRAME_COUNT)).toEqual(Array.from({ length: FRAME_COUNT }, (_, i) => i));
+  expect(PLAYED[FRAME_COUNT]).toBe(LOOP_TO);
+  expect(PLAYED.every((frame) => frame >= 0 && frame < FRAME_COUNT)).toBe(true);
+  expect(STILL_FRAME).toBeLessThan(FRAME_COUNT);
+});
+
+test('the fire outlasts the "HELL YEA!" it is behind', () => {
+  expect(FIRE_MS).toBeGreaterThan(sizes.hellYea.showMs);
+  expect(PLAYED.length * FRAME_MS).toBeCloseTo(FIRE_MS);
+});
+
+test.each(SCREENS)('on $width × $height, every frame fills the window exactly', (screen) => {
+  const { fire, sheet } = fireSize(screen);
+  expect(fire).toEqual({ width: screen.width, height: screen.height * FIRE_HEIGHT });
+  for (let index = 0; index < FRAME_COUNT; index++) {
+    const { x, y } = frameOffset(index, fire);
+    // The window never shows past the sheet's edges.
+    expect(x).toBeLessThan(0);
+    expect(y).toBeLessThan(0);
+    expect(x + sheet.width).toBeGreaterThan(fire.width);
+    expect(y + sheet.height).toBeGreaterThan(fire.height);
   }
+  // The next frame is one frame and two gutters further, or on the next row.
+  const pixel = fire.width / SHEET.frame.width;
+  expect(frameOffset(0, fire).x - frameOffset(1, fire).x).toBeCloseTo(278 * pixel);
+  expect(frameOffset(SHEET.columns, fire).x).toBe(frameOffset(0, fire).x);
 });
 
-test('the flames outlast the "HELL YEA!" they are behind', () => {
-  expect(FLAMES_MS).toBeGreaterThan(sizes.hellYea.showMs);
+test('a frame holds still until the next one', () => {
+  const { fire } = fireSize(SCREENS[0]!);
+  const { times, x, y } = fireKeyframes(fire);
+  expect(ascending(times)).toBe(true);
+  expect(times[0]).toBe(0);
+  expect(times.at(-1)).toBeLessThanOrEqual(FIRE_MS);
+  expect([x.length, y.length]).toEqual([times.length, times.length]);
+  PLAYED.forEach((frame, tick) => {
+    const at = frameOffset(frame, fire);
+    expect([x[2 * tick], x[2 * tick + 1]]).toEqual([at.x, at.x]);
+    expect([y[2 * tick], y[2 * tick + 1]]).toEqual([at.y, at.y]);
+    // The jump is far shorter than the 8 ms that a screen shows one picture.
+    if (tick > 0) expect(times[2 * tick]! - times[2 * tick - 1]!).toBeLessThan(0.1);
+  });
 });
 
-test('every flame starts out of sight and has shot up within half a second', () => {
-  for (const { flame, moves, tips } of all) {
-    expect(tips[0]).toBeLessThanOrEqual(0);
-    const up = moves.times.findIndex((time) => time >= flame.delayMs + RISE_MS);
-    expect(moves.times[up]).toBeLessThanOrEqual(500);
-    expect(moves.down.slice(up).every((down) => down === 0)).toBe(true);
+test('embers start out of sight, fly up and are gone by the end', () => {
+  for (const ember of EMBERS) {
+    const { times, x, y, opacity } = emberKeyframes(ember, SCREENS[1]!);
+    expect(ascending(times)).toBe(true);
+    expect([x.length, y.length, opacity.length]).toEqual(Array(3).fill(times.length));
+    expect(times.at(-1)).toBeLessThanOrEqual(FIRE_MS);
+    expect(opacity[0]).toBe(0);
+    expect(opacity.at(-1)).toBe(0);
+    expect(y.every((up, i) => i === 0 || up < y[i - 1]!)).toBe(true);
   }
+  // Their delays are used as React keys.
+  expect(new Set(EMBERS.map(({ delayMs }) => delayMs)).size).toBe(EMBERS.length);
 });
 
-test('they keep moving to the end', () => {
-  for (const { moves } of all) {
-    const last = moves.stretch.slice(-10);
-    expect(Math.max(...last) - Math.min(...last)).toBeGreaterThan(0.02);
-  }
+test('the text can be read over anything', () => {
+  const { hellYeaText, hellYeaOutline, steel } = colors;
+  // Whatever is behind it, a color can't be within 3:1 of both when they are 9:1 apart.
+  expect(contrast(hellYeaText, hellYeaOutline)).toBeGreaterThanOrEqual(9);
+  expect(contrast(hellYeaText, steel)).toBeGreaterThanOrEqual(3);
 });
-
-test('a tip never passes half the screen, or a third in the middle, flicker included', () => {
-  for (const { screen, flame, tips } of all) {
-    const middle = flame.x > 0.25 && flame.x < 0.75;
-    expect(Math.max(...tips)).toBeLessThanOrEqual(screen.height * (middle ? 0.33 : 0.5) + 0.001);
-  }
-});
-
-test('a base never shows above the bottom edge once its flame is up', () => {
-  for (const { place, moves, below } of all) {
-    // Leaning lifts one corner of the base.
-    const lift = moves.lean.map(
-      (lean) => (place.width / 2) * Math.sin((Math.abs(lean) * Math.PI) / 180),
-    );
-    expect(Math.max(...lift)).toBeLessThan(below);
-    expect(Math.min(...moves.down)).toBe(0);
-  }
-});
-
-test('the outer flames cover the full width', () => {
-  for (const screen of SCREENS) {
-    let covered = 0;
-    for (const flame of FLAMES) {
-      const { left, width } = placeFlame(flame, LAYERS.flameOuter, screen);
-      expect(left).toBeLessThanOrEqual(covered);
-      covered = left + width;
-    }
-    expect(covered).toBeGreaterThanOrEqual(screen.width);
-  }
-});
-
-test('standing still, they are up and no taller than when they move', () => {
-  expect(REST.down).toBe(0);
-  expect(REST.stretch).toBeGreaterThan(0.8);
-  expect(REST.stretch).toBeLessThanOrEqual(1);
-});
-
-test.each(['flameOuter', 'flameInner', 'flameCore'] as const)(
-  'the text can be read on %s',
-  (name) => {
-    expect(contrast(colors[name], colors.onAccent)).toBeGreaterThanOrEqual(3);
-  },
-);

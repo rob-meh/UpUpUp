@@ -1,13 +1,35 @@
 import * as Haptics from 'expo-haptics';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Image,
+  type ImageSourcePropType,
+  Pressable,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  type TextStyle,
+  View,
+} from 'react-native';
 
 import { colors, sizes } from '../../ui/theme';
 import { Flames } from './Flames';
 
-const { showMs, ignoreTapsMs, popMs, popFrom, text } = sizes.hellYea;
+const { showMs, ignoreTapsMs, popMs, popFrom, text, outline, drop } = sizes.hellYea;
 const LABEL = 'HELL YEA!';
+// One seamless tile, 72 points wide. iPhones use the sharper `@3x` file.
+const diamondPlate = require('./diamondPlate.png') as ImageSourcePropType;
+
+// React Native can't outline text on iOS, so dark copies of it stand all around it. A second ring,
+// lower down, makes the letters look raised.
+const OUTLINE = [0, drop].flatMap((down) =>
+  Array.from({ length: 12 }, (_, i) => {
+    const angle = (i / 12) * 2 * Math.PI;
+    return { left: outline * Math.cos(angle), top: outline * Math.sin(angle) + down };
+  }),
+);
 
 type Props = {
   reduceMotion: boolean;
@@ -15,7 +37,7 @@ type Props = {
   onDone: () => void;
 };
 
-/** The full-screen orange celebration of a new best (SPEC.md 4.5). */
+/** The full-screen celebration of a new best (SPEC.md 4.5). */
 export function HellYea({ reduceMotion, onDone }: Props) {
   const [shownAt] = useState(() => Date.now());
   // The timer and a tap share this, so only one of them counts.
@@ -55,9 +77,13 @@ export function HellYea({ reduceMotion, onDone }: Props) {
   return (
     // `accessibilityViewIsModal`: VoiceOver leaves the form behind it alone.
     <View testID="hell-yea" accessibilityViewIsModal style={styles.overlay}>
-      {/* Dark clock and battery, to read on orange. */}
-      <StatusBar style="dark" />
-      {/* First, so they are drawn behind the text. */}
+      {/* The steel and the fire come first, so they are drawn behind the text. */}
+      <Image
+        testID="diamond-plate"
+        source={diamondPlate}
+        resizeMode="repeat"
+        style={styles.plate}
+      />
       <Flames reduceMotion={reduceMotion} />
       <Pressable
         accessibilityRole="button"
@@ -65,26 +91,38 @@ export function HellYea({ reduceMotion, onDone }: Props) {
         onPress={tap}
         style={styles.fill}
       >
-        <Animated.Text
-          testID="hell-yea-text"
-          // Large already; scaled up further it wouldn't fit.
-          allowFontScaling={false}
-          style={[styles.text, { transform: [{ scale }] }]}
-        >
-          {LABEL}
-        </Animated.Text>
+        <Animated.View testID="hell-yea-text" style={[styles.words, { transform: [{ scale }] }]}>
+          {OUTLINE.map(({ left, top }, i) => (
+            // The same width as the text on top, so they break into lines at the same place.
+            <Words key={i} style={[styles.outline, { left, right: -left, top }]} />
+          ))}
+          <Words style={styles.text} />
+        </Animated.View>
       </Pressable>
     </View>
   );
 }
 
+function Words({ style }: { style: StyleProp<TextStyle> }) {
+  return (
+    // Large already; scaled up further it wouldn't fit.
+    <Text allowFontScaling={false} style={[styles.letters, style]}>
+      {LABEL}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.accent },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.steel },
+  // Its own size is one tile, so the full size has to be spelled out.
+  plate: { position: 'absolute', width: '100%', height: '100%' },
   fill: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
     padding: sizes.screenPadding,
   },
-  text: { ...text, color: colors.onAccent, textAlign: 'center' },
+  words: { alignSelf: 'stretch' },
+  letters: { ...text, textAlign: 'center' },
+  outline: { position: 'absolute', color: colors.hellYeaOutline },
+  text: { color: colors.hellYeaText },
 });

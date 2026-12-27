@@ -1,95 +1,113 @@
 /**
- * The flames behind "HELL YEA!" (SPEC.md 4.5). They look random but are a fixed table, so every
- * show is the same and tests are too. Sizes are fractions of the screen.
+ * The fire behind "HELL YEA!" (SPEC.md 4.5). `fire.webp` holds its frames in a grid, like a strip
+ * of film: a blast, then a burn whose end runs into its start. It is a simulation we made for this
+ * app. Nothing here is random, so every show is the same and tests are too.
  */
-export type Flame = {
-  /** The middle of its base, from the left. */
+export const SHEET = {
+  columns: 8,
+  rows: 8,
+  /** One frame, in the picture's pixels, and the gutter around it that is never shown. */
+  frame: { width: 270, height: 350 },
+  gutter: 4,
+} as const;
+
+export const FRAME_COUNT = SHEET.columns * SHEET.rows;
+export const FRAME_MS = 1000 / 30;
+/** The frame that comes after the last one. */
+export const LOOP_TO = 36;
+/** The one that Reduce Motion shows. */
+export const STILL_FRAME = 45;
+/**
+ * Longer than "HELL YEA!" shows, because it stays on screen while the exercise slides in. The fire
+ * must not freeze then.
+ */
+export const FIRE_MS = 3000;
+/** How much of the screen's height a frame covers. The blast nearly fills it. */
+export const FIRE_HEIGHT = 0.6;
+
+type Size = { width: number; height: number };
+
+/** The fire's size on the screen, and the size of the whole sheet at that scale, in points. */
+export function fireSize(screen: Size) {
+  const fire = { width: screen.width, height: screen.height * FIRE_HEIGHT };
+  const { columns, rows, frame, gutter } = SHEET;
+  return {
+    fire,
+    sheet: {
+      width: (columns * (frame.width + 2 * gutter) * fire.width) / frame.width,
+      height: (rows * (frame.height + 2 * gutter) * fire.height) / frame.height,
+    },
+  };
+}
+
+/** How far to move the sheet so that only this frame shows. */
+export function frameOffset(index: number, fire: Size) {
+  const { columns, frame, gutter } = SHEET;
+  const column = index % columns;
+  const row = Math.floor(index / columns);
+  return {
+    x: (-(column * (frame.width + 2 * gutter) + gutter) * fire.width) / frame.width,
+    y: (-(row * (frame.height + 2 * gutter) + gutter) * fire.height) / frame.height,
+  };
+}
+
+/** The frame that shows at each tick of `FRAME_MS`. */
+export const PLAYED = Array.from({ length: Math.round(FIRE_MS / FRAME_MS) }, (_, tick) =>
+  tick < FRAME_COUNT ? tick : LOOP_TO + ((tick - FRAME_COUNT) % (FRAME_COUNT - LOOP_TO)),
+);
+
+// Animations glide between two points. Here every frame holds until just before the next one.
+const JUMP_MS = 0.01;
+
+/** The sheet's movement. It jumps from frame to frame. */
+export function fireKeyframes(fire: Size) {
+  const offsets = PLAYED.map((frame) => frameOffset(frame, fire));
+  return {
+    times: offsets.flatMap((_, tick) => [tick * FRAME_MS, (tick + 1) * FRAME_MS - JUMP_MS]),
+    x: offsets.flatMap(({ x }) => [x, x]),
+    y: offsets.flatMap(({ y }) => [y, y]),
+  };
+}
+
+/** A spark that flies up out of the fire. */
+export type Ember = {
+  /** Where it starts, from the left, and how far it flies: fractions of the screen. */
   x: number;
-  width: number;
-  /** The highest its tip ever gets, flicker included. */
-  peak: number;
+  rise: number;
+  /** Points. */
+  size: number;
+  drift: number;
   delayMs: number;
-  /** Flickers per second. */
-  speed: number;
-  /** Where in its flicker it starts, in turns, so neighbours are out of step. */
-  phase: number;
-  /** The picture's tip bends to the right. Mirrored, it bends to the left. */
-  mirrored: boolean;
+  lifeMs: number;
 };
 
-// Tall at the sides and low in the middle, which keeps most of the text on plain orange.
-export const FLAMES: readonly Flame[] = [
-  { x: 0.02, width: 0.4, peak: 0.5, delayMs: 40, speed: 2.1, phase: 0, mirrored: false },
-  { x: 0.17, width: 0.32, peak: 0.36, delayMs: 0, speed: 2.8, phase: 0.45, mirrored: true },
-  { x: 0.31, width: 0.32, peak: 0.27, delayMs: 110, speed: 2.4, phase: 0.8, mirrored: false },
-  { x: 0.44, width: 0.3, peak: 0.33, delayMs: 60, speed: 3, phase: 0.2, mirrored: true },
-  { x: 0.58, width: 0.32, peak: 0.24, delayMs: 140, speed: 2.6, phase: 0.6, mirrored: true },
-  { x: 0.7, width: 0.3, peak: 0.32, delayMs: 20, speed: 2.3, phase: 0.05, mirrored: false },
-  { x: 0.84, width: 0.32, peak: 0.39, delayMs: 90, speed: 2.9, phase: 0.35, mirrored: false },
-  { x: 0.98, width: 0.4, peak: 0.48, delayMs: 30, speed: 2.2, phase: 0.7, mirrored: true },
+// Many in the blast, then a few at a time.
+export const EMBERS: readonly Ember[] = [
+  { x: 0.08, rise: 0.78, size: 6, drift: 26, delayMs: 60, lifeMs: 900 },
+  { x: 0.2, rise: 0.62, size: 4, drift: -18, delayMs: 120, lifeMs: 800 },
+  { x: 0.33, rise: 0.7, size: 4, drift: 22, delayMs: 90, lifeMs: 1000 },
+  { x: 0.47, rise: 0.55, size: 6, drift: -24, delayMs: 160, lifeMs: 850 },
+  { x: 0.61, rise: 0.72, size: 4, drift: 16, delayMs: 70, lifeMs: 950 },
+  { x: 0.74, rise: 0.6, size: 6, drift: -20, delayMs: 140, lifeMs: 900 },
+  { x: 0.86, rise: 0.82, size: 4, drift: -28, delayMs: 50, lifeMs: 1000 },
+  { x: 0.95, rise: 0.66, size: 6, drift: -14, delayMs: 180, lifeMs: 850 },
+  { x: 0.14, rise: 0.7, size: 4, drift: 20, delayMs: 620, lifeMs: 1200 },
+  { x: 0.68, rise: 0.64, size: 4, drift: 24, delayMs: 760, lifeMs: 1100 },
+  { x: 0.4, rise: 0.58, size: 6, drift: -16, delayMs: 980, lifeMs: 1200 },
+  { x: 0.9, rise: 0.74, size: 4, drift: -22, delayMs: 1120, lifeMs: 1200 },
+  { x: 0.26, rise: 0.66, size: 4, drift: 18, delayMs: 1380, lifeMs: 1200 },
+  { x: 0.55, rise: 0.6, size: 6, drift: 14, delayMs: 1560, lifeMs: 1200 },
+  { x: 0.8, rise: 0.7, size: 4, drift: -18, delayMs: 1700, lifeMs: 1200 },
 ];
 
-/** One color of the fire. Each is every flame again, smaller and with its own flicker. */
-export type Layer = { width: number; height: number; phase: number; speed: number };
+const EMBER_POINTS = Array.from({ length: 13 }, (_, i) => i / 12);
 
-// Back to front.
-export const LAYERS = {
-  flameOuter: { width: 1, height: 1, phase: 0, speed: 1 },
-  flameInner: { width: 0.68, height: 0.66, phase: 0.3, speed: 1.2 },
-  flameCore: { width: 0.4, height: 0.38, phase: 0.55, speed: 1.4 },
-} as const satisfies Record<string, Layer>;
-
-export const RISE_MS = 350;
-/**
- * Longer than "HELL YEA!" shows, because it stays on screen while the exercise slides in. The
- * flames must not freeze then.
- */
-export const FLAMES_MS = 3000;
-/** Points below the screen's bottom edge, so a leaning flame never shows its base. */
-export const BLEED = 24;
-
-const STEP_MS = 50;
-const REST_STRETCH = 0.88;
-const FLICKER = 0.09;
-const SWAY_DEGREES = 2.5;
-
-const TIMES = Array.from({ length: FLAMES_MS / STEP_MS + 1 }, (_, i) => i * STEP_MS);
-
-/** Where a flame is drawn, in points. Its size is the largest it gets. */
-export function placeFlame(flame: Flame, layer: Layer, screen: { width: number; height: number }) {
-  const width = flame.width * layer.width * screen.width;
+/** An ember's flight: fast at first, swaying, and gone by the end. */
+export function emberKeyframes({ rise, drift, delayMs, lifeMs }: Ember, screen: Size) {
   return {
-    left: flame.x * screen.width - width / 2,
-    width,
-    height: flame.peak * layer.height * screen.height + BLEED,
+    times: EMBER_POINTS.map((part) => delayMs + part * lifeMs),
+    x: EMBER_POINTS.map((part) => drift * (part + 0.35 * Math.sin(part * 9))),
+    y: EMBER_POINTS.map((part) => -rise * screen.height * (1 - (1 - part) ** 1.8)),
+    opacity: EMBER_POINTS.map((part) => (part === 0 ? 0 : 1 - part ** 2)),
   };
 }
-
-/**
- * The movement of a flame `height` points tall: at each of `times` (ms), how far down it is, how
- * stretched, and its lean. React Native draws straight lines between them.
- */
-export function flameKeyframes(flame: Flame, layer: Layer, height: number) {
-  const wave = (ms: number, speed: number) =>
-    Math.sin(2 * Math.PI * ((ms / 1000) * speed * layer.speed + flame.phase + layer.phase));
-  // 0 before it starts, 1 once it is up. Fast at first, like something thrown.
-  const risen = (ms: number) => {
-    const part = Math.min(Math.max((ms - flame.delayMs) / RISE_MS, 0), 1);
-    return 1 - (1 - part) ** 3;
-  };
-  return {
-    times: TIMES,
-    down: TIMES.map((ms) => (1 - risen(ms)) * height),
-    stretch: TIMES.map((ms) => {
-      // It shoots up to its full height, then settles into the flicker.
-      const settled = Math.min(Math.max((ms - flame.delayMs - RISE_MS) / RISE_MS, 0), 1);
-      // Two waves that don't line up, so the flicker doesn't look like a pulse.
-      const flicker = 0.65 * wave(ms, flame.speed) + 0.35 * wave(ms, flame.speed * 1.7);
-      return 1 + settled * (REST_STRETCH - 1 + FLICKER * flicker);
-    }),
-    lean: TIMES.map((ms) => SWAY_DEGREES * wave(ms, flame.speed * 0.6)),
-  };
-}
-
-/** How a flame stands with Reduce Motion on. */
-export const REST = { down: 0, stretch: REST_STRETCH, lean: 0 } as const;

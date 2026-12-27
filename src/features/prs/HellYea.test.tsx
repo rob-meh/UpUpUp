@@ -4,8 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 
 import { openAppDatabase } from '../../db/database';
-import { sizes } from '../../ui/theme';
-import { FLAMES, FLAMES_MS, LAYERS, REST } from './flames';
+import { colors, sizes } from '../../ui/theme';
+import { FIRE_MS } from './flames';
 import { loadExercises, saveEntry } from './store';
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -253,14 +253,14 @@ test('with Reduce Motion on, the text just appears', async () => {
   expect(scaleOfText()).toEqual([{ scale: 1 }]);
 });
 
-/** Watches the one animation that moves the flames. `restore` it at the end. */
-function watchFlames() {
+/** Watches the one animation that moves the fire. `restore` it at the end. */
+function watchFire() {
   const { timing } = Animated;
   const start = jest.fn();
   const stop = jest.fn();
   const spy = jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
     const animation = timing(value, config);
-    if (config.toValue !== FLAMES_MS) return animation;
+    if (config.toValue !== FIRE_MS) return animation;
     return {
       ...animation,
       start: (callback) => {
@@ -277,27 +277,32 @@ function watchFlames() {
 }
 
 // They are hidden from VoiceOver, so they have to be asked for.
-const flames = () => screen.queryByTestId('flames', { includeHiddenElements: true });
-const everyFlame = () => screen.getAllByTestId('flame', { includeHiddenElements: true });
+const hidden = { includeHiddenElements: true };
+const flames = () => screen.queryByTestId('flames', hidden);
+const fire = () => screen.getByTestId('fire', hidden);
 
-test('flames shoot up behind the text and end with it', async () => {
-  const { start, stop, restore } = watchFlames();
+test('fire blasts up behind the text once its picture is loaded, and ends with it', async () => {
+  const { start, stop, restore } = watchFire();
   store('Back Squat', 315);
   await openForm();
   expect(flames()).toBeNull();
 
   await save('Back Squat', '320');
+  expect(start).not.toHaveBeenCalled();
+  await fireEvent(fire(), 'load');
 
-  expect(everyFlame()).toHaveLength(FLAMES.length * Object.keys(LAYERS).length);
   // One native animation, long enough to still run while the exercise slides in.
   expect(start).toHaveBeenCalledTimes(1);
   expect(start).toHaveBeenCalledWith(
-    expect.objectContaining({ duration: FLAMES_MS, useNativeDriver: true }),
+    expect.objectContaining({ duration: FIRE_MS, useNativeDriver: true }),
   );
-  // Drawn before the text, so behind it. Never in the way of a tap or VoiceOver.
-  const drawn = overlay()!.children;
-  expect(drawn.indexOf(flames()!)).toBe(0);
-  expect(drawn.indexOf(button('HELL YEA!'))).toBe(1);
+  expect(screen.getAllByTestId('ember', hidden).length).toBeGreaterThan(0);
+  // Steel, fire, then the text on top. Never in the way of a tap or VoiceOver.
+  expect(overlay()!.children).toEqual([
+    screen.getByTestId('diamond-plate'),
+    flames(),
+    button('HELL YEA!'),
+  ]);
   expect(flames()).toHaveProp('pointerEvents', 'none');
   expect(screen.queryByTestId('flames')).toBeNull();
 
@@ -308,22 +313,35 @@ test('flames shoot up behind the text and end with it', async () => {
   restore();
 });
 
-test('with Reduce Motion on, the flames stand still', async () => {
-  const { start, restore } = watchFlames();
+test('a picture that never loads delays nothing', async () => {
+  const { start, restore } = watchFire();
+  const id = store('Back Squat', 315);
+  const app = await openForm();
+
+  await save('Back Squat', '320');
+  // Steel-colored underneath, so the form never shows through.
+  expect(overlay()).toHaveStyle({ backgroundColor: colors.steel });
+  await wait(2000);
+
+  expect(start).not.toHaveBeenCalled();
+  restore();
+  await expectExercise(app, id, 'Back Squat', 2);
+});
+
+test('with Reduce Motion on, the fire stands still', async () => {
+  const { start, restore } = watchFire();
   reduceMotionSetting.mockResolvedValue(true);
   store('Back Squat', 315);
   await openForm();
 
   await save('Back Squat', '320');
+  await fireEvent(fire(), 'load');
 
   expect(start).not.toHaveBeenCalled();
-  expect(everyFlame()).toHaveLength(FLAMES.length * Object.keys(LAYERS).length);
-  for (const flame of everyFlame()) {
-    expect(StyleSheet.flatten(flame.props.style).transform).toEqual([
-      { translateY: 0 },
-      { scaleX: expect.any(Number) },
-      { scaleY: REST.stretch },
-    ]);
-  }
+  expect(StyleSheet.flatten(fire().props.style).transform).toEqual([
+    { translateX: expect.any(Number) },
+    { translateY: expect.any(Number) },
+  ]);
+  expect(screen.queryAllByTestId('ember', hidden)).toEqual([]);
   restore();
 });
