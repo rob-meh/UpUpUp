@@ -108,7 +108,13 @@ export function NewPrScreen() {
     const match = exerciseNamed(next);
     if (match?.id === known?.id) return;
     if (match) setKnownChosen(keepTyped(rememberedMeasures(match.lastMeasures), on, fields));
-    else setChosen(keepTyped(chosen, on, fields));
+    else {
+      // One that is off although it has a value was turned off on purpose.
+      const stillWanted = chosen.filter(
+        (measure) => on.includes(measure) || !fields[measure]?.trim(),
+      );
+      setChosen(keepTyped(stillWanted, on, fields));
+    }
   }
 
   function pick(suggestion: string) {

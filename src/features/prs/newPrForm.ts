@@ -60,7 +60,8 @@ export function rememberedMeasures(last: readonly Measure[]): Measure[] {
 
 /**
  * The measures for a name that now means another exercise: `base`, plus those on now that have a
- * value typed, so nothing typed is hidden. Typed reps only count if Weight won't bring Reps along.
+ * value typed, so nothing typed is hidden. Typed reps don't count while Weight turned Reps on and
+ * stays on.
  */
 export function keepTyped(
   base: readonly Measure[],
@@ -73,7 +74,8 @@ export function keepTyped(
       kept.push(measure);
     }
   }
-  if (on.includes('reps') && typed.reps?.trim() && !kept.includes('weight')) {
+  const fromWeight = on.includes('weight') && kept.includes('weight');
+  if (on.includes('reps') && typed.reps?.trim() && !fromWeight) {
     if (!kept.includes('reps')) kept.push('reps');
   }
   return kept;

@@ -50,8 +50,10 @@ test('keeps the measures on that have a typed value', () => {
     'time',
     'reps',
   ]);
-  // Weight brings Reps along, so typed reps add nothing.
-  expect(keepTyped(['weight'], ['reps'], typed)).toEqual(['weight']);
+  // Weight turned Reps on and stays, so typed reps add nothing.
+  expect(keepTyped(['weight'], ['weight', 'reps'], typed)).toEqual(['weight']);
+  // Reps was on without Weight, so it stays the user's own.
+  expect(keepTyped(['weight'], ['reps'], typed)).toEqual(['weight', 'reps']);
 });
 
 test.each<[Measure[], Measure]>([

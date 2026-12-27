@@ -330,6 +330,8 @@ test('reps typed for a reps exercise stay when the name changes', async () => {
   await type('Exercise', 'Pull-up');
   await type('Reps', '15');
   await type('Exercise', 'Pull-ups');
+  // Weight comes back with the new name. Reps was on without it, so it stays.
+  await tap('Weight');
 
   expect(field('Reps')).toHaveDisplayValue('15');
 });
@@ -570,8 +572,9 @@ test('a typed value stays on under another name, and can still be turned off', a
   await tap('Weight');
   expectChips('Calories');
   // The same exercise, so the chips are left as they are.
+  await tap('Time');
   await type('Exercise', 'Bike ');
-  expectChips('Calories');
+  expectChips('Time', 'Calories');
 });
 
 test('turning Weight off on a known exercise turns off its remembered Reps', async () => {
@@ -610,4 +613,34 @@ test('chips chosen for a new name survive typing through a known one', async () 
   await type('Exercise', 'Rower');
 
   expectChips('Weight', 'Reps', 'Calories');
+});
+
+test('a value turned off stays off when the name is retyped', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Weight (lb)', '100');
+  await type('Exercise', 'Bike');
+  await type('Calories', '50');
+  await tap('Weight');
+
+  await type('Exercise', 'Bik');
+  expectChips('Calories');
+  await type('Exercise', 'Bike');
+  await tap('Save');
+
+  const bike = stored().find((exercise) => exercise.name === 'Bike')!;
+  expect(bike.entries.find((entry) => entry.calories === 50)).toMatchObject({
+    weight: null,
+    reps: null,
+  });
+});
+
+test('Save waits for the ranked measure of a known exercise', async () => {
+  storeRow();
+  await openForm();
+  await type('Exercise', 'Row');
+  await tap('Weight');
+  await type('Weight (lb)', '100');
+
+  expect(button('Save')).toBeDisabled();
 });
