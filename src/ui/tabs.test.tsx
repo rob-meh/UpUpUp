@@ -1,4 +1,15 @@
+import { openDatabaseSync } from 'expo-sqlite';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import { migrations } from '../db/migrations';
+
+// The root layout opens the database, and `expo-sqlite` only works on a phone.
+jest.mock('expo-sqlite', () => {
+  const { openTestDatabase } =
+    jest.requireActual<typeof import('../db/testDatabase')>('../db/testDatabase');
+  const { db } = openTestDatabase();
+  return { openDatabaseSync: () => db };
+});
 
 const header = (name: string) => screen.getByRole('header', { name });
 const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, tab`) });
@@ -23,4 +34,13 @@ test.each([
 
   expect(app.getPathname()).toBe(path);
   expect(header(name)).toBeOnTheScreen();
+});
+
+test('migrates the database at startup', async () => {
+  await renderRouter('./src/app');
+
+  const database = openDatabaseSync('upupup.db');
+  expect(database.getFirstSync('PRAGMA user_version')).toEqual({
+    user_version: migrations.length,
+  });
 });
