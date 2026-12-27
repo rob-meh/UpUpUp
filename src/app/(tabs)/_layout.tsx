@@ -26,6 +26,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'PRs' }} />
       <Tabs.Screen name="counter" options={{ title: 'Counter' }} />
       <Tabs.Screen name="plates" options={{ title: 'Plates' }} />
+      {/* Temporary: compares button styles. */}
+      <Tabs.Screen name="buttons" options={{ title: 'Buttons' }} />
     </Tabs>
   );
 }
