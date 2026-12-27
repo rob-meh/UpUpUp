@@ -29,11 +29,11 @@ export function Barbell({ perSide }: { perSide: readonly Plate[] }) {
         <View testID="barbell-left" style={styles.row}>
           <View testID="sleeve" style={[styles.bar, { width: sleeveWidth }]} />
           <Plates plates={[...perSide].reverse()} />
-          <View style={styles.collar} />
+          <View testID="collar" style={styles.collar} />
         </View>
         <View testID="shaft" style={[styles.bar, styles.shaft]} />
         <View testID="barbell-right" style={styles.row}>
-          <View style={styles.collar} />
+          <View testID="collar" style={styles.collar} />
           <Plates plates={perSide} />
           <View testID="sleeve" style={[styles.bar, { width: sleeveWidth }]} />
         </View>
@@ -44,7 +44,11 @@ export function Barbell({ perSide }: { perSide: readonly Plate[] }) {
 
 function Plates({ plates }: { plates: readonly Plate[] }) {
   return plates.map((plate, index) => (
-    <View key={index} style={[styles.plate, { height: barbell.plate.height[plate] }]}>
+    <View
+      key={index}
+      testID="plate"
+      style={[styles.plate, { height: barbell.plate.height[plate] }]}
+    >
       {/* Turned on its side. The plate can't grow, so large text must not scale it. */}
       <Text
         allowFontScaling={false}

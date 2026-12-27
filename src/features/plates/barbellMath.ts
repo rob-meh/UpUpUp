@@ -17,6 +17,7 @@ export function barbellLayout(platesPerSide: number, availableWidth: number): Ba
   const loaded = platesPerSide * (plate.width + gap) + collar.width + 2 * gap;
   // The shaft never changes. Whatever room is left over goes to the sleeve ends.
   const sleeveWidth = Math.max(sleeveMinWidth, (availableWidth - shaft.width) / 2 - loaded);
+  // So this is never narrower than the screen, and the scale never above 1.
   const naturalWidth = shaft.width + 2 * (sleeveWidth + loaded);
-  return { sleeveWidth, naturalWidth, scale: Math.min(1, availableWidth / naturalWidth) };
+  return { sleeveWidth, naturalWidth, scale: availableWidth / naturalWidth };
 }

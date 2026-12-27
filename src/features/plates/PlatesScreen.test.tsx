@@ -369,22 +369,43 @@ test('plates show on both ends, mirrored, heaviest nearest the middle', async ()
   expect(end('left')).toEqual([25, 45]);
   expect(end('right')).toEqual([45, 25]);
   expect(barbell('Barbell, each side: 45, 25')).toBeOnTheScreen();
+
+  // Each end, part by part, with the collar on the shaft side.
+  const parts = (side: 'left' | 'right') =>
+    screen
+      .getByTestId(`barbell-${side}`)
+      .children.map((part) => (typeof part === 'string' ? part : part.props.testID));
+  expect(parts('left')).toEqual(['sleeve', 'plate', 'plate', 'collar']);
+  expect(parts('right')).toEqual(['collar', 'plate', 'plate', 'sleeve']);
+  const [twentyFive, fortyFive] = within(screen.getByTestId('barbell-left')).getAllByTestId(
+    'plate',
+  );
+  expect(twentyFive).toHaveStyle({ height: 68 });
+  expect(fortyFive).toHaveStyle({ height: 92 });
 });
 
 test('the shaft keeps its length, and only a load too wide is scaled', async () => {
   await open();
   const shaft = () => screen.getByTestId('shaft');
+  const expectWidths = (row: number, sleeve: number) => {
+    expect(screen.getByTestId('barbell-row')).toHaveStyle({ width: row });
+    const sleeves = screen.getAllByTestId('sleeve');
+    expect(sleeves).toHaveLength(2);
+    for (const end of sleeves) expect(end).toHaveStyle({ width: sleeve });
+  };
   expect(shaft()).toHaveStyle({ width: 120 });
 
   await type('315');
 
   expect(shaft()).toHaveStyle({ width: 120 });
   expect(scale()).toEqual([{ scale: 1 }]);
+  expectWidths(350, 26);
 
   await type('495');
 
   expect(shaft()).toHaveStyle({ width: 120 });
   expect(scale()).toEqual([{ scale: 350 / 434 }]);
+  expectWidths(434, 18);
 });
 
 test('the diagram follows a typed target and Clear', async () => {
