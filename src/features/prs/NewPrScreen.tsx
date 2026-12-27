@@ -18,8 +18,10 @@ import { Chip } from '../../ui/Chip';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { colors, sizes } from '../../ui/theme';
+import { useReduceMotion } from '../../ui/usePressFeedback';
 import { DateField } from './DateField';
 import { parseLocalDate } from './dates';
+import { HellYea } from './HellYea';
 import { nameKey, suggestNames } from './names';
 import {
   defaultRanking,
@@ -36,7 +38,7 @@ import {
   typeTime,
 } from './newPrForm';
 import { RankedBy } from './RankedBy';
-import { type Measure, MEASURES, type Ranking } from './ranking';
+import { isNewBest, type Measure, MEASURES, type Ranking } from './ranking';
 import { Suggestions } from './Suggestions';
 import { deleteEntry, loadExercises, saveEntry, updateEntry } from './store';
 import { useToday } from './useToday';
@@ -86,6 +88,10 @@ export function NewPrScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const notesFocused = useRef(false);
   const repsInput = useRef<ComponentRef<typeof TextInput>>(null);
+  // The exercise a new best was just saved to, while "HELL YEA!" shows.
+  const [celebrating, setCelebrating] = useState<number | null>(null);
+  // Asked for here, so the answer is in before "HELL YEA!" shows.
+  const reduceMotion = useReduceMotion();
   // A second tap, on Save, Cancel or Delete, can land before the screen has closed.
   const closed = useRef(false);
 
@@ -175,12 +181,30 @@ export function NewPrScreen() {
     requestAnimationFrame(() => repsInput.current?.setSelection(0, shownReps.length));
   }
 
+  /** Closes the form, landing on the screen of the exercise. */
+  function land(exerciseId: number) {
+    // Goes back to an exercise screen that is already open, and otherwise replaces the form.
+    // Either way, only the list is behind it.
+    router.dismissTo({ pathname: '/exercise/[id]', params: { id: String(exerciseId) } });
+  }
+
   function save() {
     if (!toStore || closed.current) return;
-    if (start && editing) updateEntry(openAppDatabase(), start.id, editing.id, toStore.entry);
-    else saveEntry(openAppDatabase(), toStore);
+    if (start && editing) {
+      updateEntry(openAppDatabase(), start.id, editing.id, toStore.entry);
+      closed.current = true;
+      router.back();
+      return;
+    }
+    // `known.entries` are from before this save. A new entry's `savedAt` isn't compared.
+    const newBest =
+      known !== undefined &&
+      isNewBest({ ...toStore.entry, savedAt: 0 }, known.entries, known.ranking);
+    const { exerciseId } = saveEntry(openAppDatabase(), toStore);
     closed.current = true;
-    router.back();
+    if (!newBest) return land(exerciseId);
+    Keyboard.dismiss();
+    setCelebrating(exerciseId);
   }
 
   function cancel() {
@@ -219,181 +243,187 @@ export function NewPrScreen() {
   if (missing) return null;
 
   return (
-    // Shrinks the screen by the keyboard's height, so Save stays above it.
-    <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
-      <Screen
-        title={editing ? 'Edit PR' : 'New PR'}
-        above={<LinkButton label="Cancel" onPress={cancel} />}
-      >
-        <ScrollView
-          testID="form"
-          ref={scroll}
-          style={styles.scroll}
-          // The keyboard shrinks the scroll view after Notes gets focus.
-          onLayout={() => {
-            if (notesFocused.current) scrollToEnd();
-          }}
-          contentContainerStyle={styles.fields}
-          // The number pads have no Done key.
-          keyboardDismissMode="on-drag"
-          // Otherwise a tap on a chip only closes the keyboard.
-          keyboardShouldPersistTaps="handled"
+    <View style={styles.root}>
+      {/* Shrinks the screen by the keyboard's height, so Save stays above it. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
+        <Screen
+          title={editing ? 'Edit PR' : 'New PR'}
+          above={<LinkButton label="Cancel" onPress={cancel} />}
         >
-          {editing ? (
-            // Not an input: the exercise of an entry can't be changed.
-            <View accessible>
-              <Text style={styles.label}>Exercise</Text>
-              <Text style={styles.name}>{name}</Text>
-            </View>
-          ) : (
-            <View>
-              <TextField
-                label="Exercise"
-                value={name}
-                onChangeText={changeName}
-                onFocus={() => setNameFocused(true)}
-                onBlur={() => setNameFocused(false)}
-                autoCapitalize="words"
-                autoCorrect={false}
-                returnKeyType="done"
-              />
-              {nameFocused && (
-                <Suggestions
-                  names={suggestNames(
-                    exercises.map((exercise) => exercise.name),
-                    name,
-                  )}
-                  onPick={pick}
+          <ScrollView
+            testID="form"
+            ref={scroll}
+            style={styles.scroll}
+            // The keyboard shrinks the scroll view after Notes gets focus.
+            onLayout={() => {
+              if (notesFocused.current) scrollToEnd();
+            }}
+            contentContainerStyle={styles.fields}
+            // The number pads have no Done key.
+            keyboardDismissMode="on-drag"
+            // Otherwise a tap on a chip only closes the keyboard.
+            keyboardShouldPersistTaps="handled"
+          >
+            {editing ? (
+              // Not an input: the exercise of an entry can't be changed.
+              <View accessible>
+                <Text style={styles.label}>Exercise</Text>
+                <Text style={styles.name}>{name}</Text>
+              </View>
+            ) : (
+              <View>
+                <TextField
+                  label="Exercise"
+                  value={name}
+                  onChangeText={changeName}
+                  onFocus={() => setNameFocused(true)}
+                  onBlur={() => setNameFocused(false)}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  returnKeyType="done"
                 />
+                {nameFocused && (
+                  <Suggestions
+                    names={suggestNames(
+                      exercises.map((exercise) => exercise.name),
+                      name,
+                    )}
+                    onPick={pick}
+                  />
+                )}
+              </View>
+            )}
+            <View style={styles.measures}>
+              <View style={styles.chips}>
+                {MEASURES.map((measure) => (
+                  <Chip
+                    key={measure}
+                    label={MEASURE_LABELS[measure]}
+                    selected={on.includes(measure)}
+                    disabled={
+                      measure === fixed?.measure || (measure === 'reps' && on.includes('weight'))
+                    }
+                    onPress={() => toggle(measure)}
+                  />
+                ))}
+              </View>
+              {newRanking && (
+                <RankedBy ranking={newRanking} options={rankingOptions(on)} onPick={pickRanking} />
               )}
             </View>
-          )}
-          <View style={styles.measures}>
-            <View style={styles.chips}>
-              {MEASURES.map((measure) => (
-                <Chip
-                  key={measure}
-                  label={MEASURE_LABELS[measure]}
-                  selected={on.includes(measure)}
-                  disabled={
-                    measure === fixed?.measure || (measure === 'reps' && on.includes('weight'))
-                  }
-                  onPress={() => toggle(measure)}
-                />
-              ))}
-            </View>
-            {newRanking && (
-              <RankedBy ranking={newRanking} options={rankingOptions(on)} onPick={pickRanking} />
-            )}
-          </View>
-          <View style={styles.row}>
-            {on.includes('weight') && (
-              <View style={styles.column}>
-                <TextField
-                  label="Weight (lb)"
-                  value={weight}
-                  onChangeText={setWeight}
-                  keyboardType="decimal-pad"
-                  maxLength={6}
-                />
-              </View>
-            )}
-            {on.includes('reps') && (
-              <View style={styles.column}>
-                <TextField
-                  label="Reps"
-                  ref={repsInput}
-                  value={shownReps}
-                  onChangeText={setReps}
-                  onFocus={selectReps}
-                  // Reps are never blank while Weight is on (SPEC.md 4.3).
-                  onBlur={() => setReps((typed) => typed || null)}
-                  keyboardType="number-pad"
-                  maxLength={4}
-                />
-              </View>
-            )}
-            {on.includes('time') && (
-              <View style={styles.column}>
-                <TextField
-                  label="Time"
-                  value={shownTime}
-                  onChangeText={(text) => setTime(typeTime(time, text))}
-                  // Digits fill in from the right, so the cursor stays at the end.
-                  selection={{ start: shownTime.length, end: shownTime.length }}
-                  keyboardType="number-pad"
-                />
-              </View>
-            )}
-            {on.includes('calories') && (
-              <View style={styles.column}>
-                <TextField
-                  label="Calories"
-                  value={calories}
-                  onChangeText={setCalories}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                />
-              </View>
-            )}
-            {on.includes('distance') && (
-              <View style={styles.wide}>
-                <TextField
-                  label="Distance"
-                  value={distance}
-                  onChangeText={setDistance}
-                  keyboardType="decimal-pad"
-                  maxLength={8}
-                />
-                <View style={styles.chips}>
-                  {UNITS.map((unit) => (
-                    <Chip
-                      key={unit}
-                      label={unit}
-                      accessibilityLabel={UNIT_NAMES[unit]}
-                      selected={unit === distanceUnit}
-                      onPress={() => setDistanceUnit(unit)}
-                    />
-                  ))}
+            <View style={styles.row}>
+              {on.includes('weight') && (
+                <View style={styles.column}>
+                  <TextField
+                    label="Weight (lb)"
+                    value={weight}
+                    onChangeText={setWeight}
+                    keyboardType="decimal-pad"
+                    maxLength={6}
+                  />
                 </View>
-              </View>
-            )}
+              )}
+              {on.includes('reps') && (
+                <View style={styles.column}>
+                  <TextField
+                    label="Reps"
+                    ref={repsInput}
+                    value={shownReps}
+                    onChangeText={setReps}
+                    onFocus={selectReps}
+                    // Reps are never blank while Weight is on (SPEC.md 4.3).
+                    onBlur={() => setReps((typed) => typed || null)}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                  />
+                </View>
+              )}
+              {on.includes('time') && (
+                <View style={styles.column}>
+                  <TextField
+                    label="Time"
+                    value={shownTime}
+                    onChangeText={(text) => setTime(typeTime(time, text))}
+                    // Digits fill in from the right, so the cursor stays at the end.
+                    selection={{ start: shownTime.length, end: shownTime.length }}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              )}
+              {on.includes('calories') && (
+                <View style={styles.column}>
+                  <TextField
+                    label="Calories"
+                    value={calories}
+                    onChangeText={setCalories}
+                    keyboardType="number-pad"
+                    maxLength={5}
+                  />
+                </View>
+              )}
+              {on.includes('distance') && (
+                <View style={styles.wide}>
+                  <TextField
+                    label="Distance"
+                    value={distance}
+                    onChangeText={setDistance}
+                    keyboardType="decimal-pad"
+                    maxLength={8}
+                  />
+                  <View style={styles.chips}>
+                    {UNITS.map((unit) => (
+                      <Chip
+                        key={unit}
+                        label={unit}
+                        accessibilityLabel={UNIT_NAMES[unit]}
+                        selected={unit === distanceUnit}
+                        onPress={() => setDistanceUnit(unit)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+            <DateField
+              value={entryDate(date, latest)}
+              today={today}
+              latest={latest}
+              onPick={setDate}
+              onCalendarLayout={scrollToEnd}
+            />
+            <TextField
+              label="Notes (optional)"
+              placeholder="How did it feel?"
+              value={notes}
+              onChangeText={setNotes}
+              onFocus={() => {
+                notesFocused.current = true;
+                // With the keyboard already open, nothing changes size.
+                scrollToEnd();
+              }}
+              onBlur={() => {
+                notesFocused.current = false;
+              }}
+              returnKeyType="done"
+            />
+            {/* Not an orange key: it isn't the form's main action. */}
+            {editing && <SecondaryButton label="Delete" onPress={confirmDelete} />}
+          </ScrollView>
+          {/* The bottom padding keeps Save clear of the home indicator. */}
+          <View style={{ paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
+            <MainButton label="Save" onPress={save} disabled={!toStore} />
           </View>
-          <DateField
-            value={entryDate(date, latest)}
-            today={today}
-            latest={latest}
-            onPick={setDate}
-            onCalendarLayout={scrollToEnd}
-          />
-          <TextField
-            label="Notes (optional)"
-            placeholder="How did it feel?"
-            value={notes}
-            onChangeText={setNotes}
-            onFocus={() => {
-              notesFocused.current = true;
-              // With the keyboard already open, nothing changes size.
-              scrollToEnd();
-            }}
-            onBlur={() => {
-              notesFocused.current = false;
-            }}
-            returnKeyType="done"
-          />
-          {/* Not an orange key: it isn't the form's main action. */}
-          {editing && <SecondaryButton label="Delete" onPress={confirmDelete} />}
-        </ScrollView>
-        {/* The bottom padding keeps Save clear of the home indicator. */}
-        <View style={{ paddingTop: 8, paddingBottom: insets.bottom + 8 }}>
-          <MainButton label="Save" onPress={save} disabled={!toStore} />
-        </View>
-      </Screen>
-    </KeyboardAvoidingView>
+        </Screen>
+      </KeyboardAvoidingView>
+      {celebrating !== null && (
+        <HellYea reduceMotion={reduceMotion} onDone={() => land(celebrating)} />
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   keyboard: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   fields: { gap: 16, paddingTop: 16, paddingBottom: 8 },

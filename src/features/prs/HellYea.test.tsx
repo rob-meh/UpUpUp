@@ -1,0 +1,194 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+
+import { openAppDatabase } from '../../db/database';
+import { sizes } from '../../ui/theme';
+import { loadExercises, saveEntry } from './store';
+
+const button = (name: string) => screen.getByRole('button', { name });
+const type = (label: string, text: string) =>
+  fireEvent.changeText(screen.getByLabelText(label), text);
+const overlay = () => screen.queryByTestId('hell-yea');
+const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+const vibrate = jest.spyOn(Haptics, 'notificationAsync');
+const scaleOfText = () =>
+  StyleSheet.flatten(screen.getByTestId('hell-yea-text').props.style).transform;
+
+function store(name: string, weight: number) {
+  return saveEntry(openAppDatabase(), {
+    name,
+    entry: {
+      date: '2026-03-01',
+      weight,
+      reps: 1,
+      time: null,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['weight', 'reps'],
+    ranking: { measure: 'weight', timeDirection: 'faster' },
+  }).exerciseId;
+}
+
+beforeEach(() => {
+  openAppDatabase().execSync('DELETE FROM entries; DELETE FROM exercises');
+  jest.useFakeTimers();
+  vibrate.mockClear();
+});
+
+/** Opens the New PR form from the list, or from an exercise's screen. */
+async function openForm(exerciseId?: number) {
+  const app = await renderRouter('./src/app');
+  if (exerciseId !== undefined) await act(() => router.navigate(`/exercise/${exerciseId}`));
+  await fireEvent.press(button('+ New PR'));
+  return app;
+}
+
+async function save(name: string, weight: string, reps = '1') {
+  await type('Exercise', name);
+  await type('Weight (lb)', weight);
+  await type('Reps', reps);
+  await fireEvent.press(button('Save'));
+}
+
+async function expectExercise(
+  app: Awaited<ReturnType<typeof renderRouter>>,
+  id: number,
+  name: string,
+  entries: number,
+) {
+  expect(app.getPathname()).toBe(`/exercise/${id}`);
+  expect(screen.getByRole('header', { name })).toBeOnTheScreen();
+  expect(screen.getAllByTestId('history-row')).toHaveLength(entries);
+  // Only the list is behind it.
+  await act(() => router.back());
+  expect(app.getPathname()).toBe('/');
+}
+
+test.each(['the list', 'the exercise'])(
+  'a new best from %s shows HELL YEA! for 2 seconds, then the exercise',
+  async (from) => {
+    const id = store('Back Squat', 315);
+    const app = await openForm(from === 'the list' ? undefined : id);
+
+    await save('Back Squat', '320');
+
+    expect(screen.getByRole('button', { name: 'HELL YEA!' })).toBeOnTheScreen();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+    await wait(1900);
+    expect(overlay()).toBeOnTheScreen();
+    expect(app.getPathname()).toBe('/new-pr');
+
+    await wait(100);
+    expect(overlay()).toBeNull();
+    await expectExercise(app, id, 'Back Squat', 2);
+  },
+);
+
+test('a tap dismisses it, but not in the first half second, and it navigates once', async () => {
+  const id = store('Back Squat', 315);
+  const app = await openForm();
+  const dismissTo = jest.spyOn(router, 'dismissTo');
+  await save('Back Squat', '320');
+
+  await wait(400);
+  await fireEvent.press(button('HELL YEA!'));
+  expect(overlay()).toBeOnTheScreen();
+  expect(dismissTo).not.toHaveBeenCalled();
+
+  await wait(200);
+  const tap = button('HELL YEA!').props.onClick;
+  // The tap and the timer, both before the screen has closed.
+  await act(() => {
+    tap({});
+    jest.advanceTimersByTime(2000);
+  });
+  expect(dismissTo).toHaveBeenCalledTimes(1);
+  dismissTo.mockRestore();
+  await expectExercise(app, id, 'Back Squat', 2);
+});
+
+test('a double tap on Save with a new best stores one entry', async () => {
+  store('Back Squat', 315);
+  await openForm();
+  await type('Exercise', 'Back Squat');
+  await type('Weight (lb)', '320');
+  const tap = button('Save').props.onClick;
+
+  await act(() => {
+    tap({});
+    tap({});
+  });
+
+  expect(overlay()).toBeOnTheScreen();
+  expect(loadExercises(openAppDatabase())[0]!.entries).toHaveLength(2);
+});
+
+test('the first entry of a new group counts', async () => {
+  store('Back Squat', 315);
+  await openForm();
+
+  await save('Back Squat', '225', '5');
+
+  expect(overlay()).toBeOnTheScreen();
+});
+
+test.each([
+  ['the first entry of a new exercise', 'Bench Press', '185'],
+  ['an equal score', 'Back Squat', '315'],
+  ['a lower score', 'Back Squat', '300'],
+])('%s goes straight to the exercise', async (_, name, weight) => {
+  store('Back Squat', 315);
+  const app = await openForm();
+
+  await save(name, weight);
+
+  expect(overlay()).toBeNull();
+  expect(vibrate).not.toHaveBeenCalled();
+  const saved = loadExercises(openAppDatabase()).find((exercise) => exercise.name === name)!;
+  await expectExercise(app, saved.id, name, saved.entries.length);
+});
+
+test('an edit that raises the best does not show it', async () => {
+  const id = store('Back Squat', 315);
+  const app = await renderRouter('./src/app', { initialUrl: `/exercise/${id}` });
+  await fireEvent.press(screen.getByTestId('history-row'));
+
+  await type('Weight (lb)', '400');
+  await fireEvent.press(button('Save'));
+
+  expect(overlay()).toBeNull();
+  expect(app.getPathname()).toBe(`/exercise/${id}`);
+});
+
+test.each([
+  ['an existing exercise', true, '190'],
+  ['a new exercise', false, '190'],
+  ['an existing exercise, below its best', true, '100'],
+])('a name changed to %s lands there', async (_, exists, weight) => {
+  const squat = store('Back Squat', 315);
+  if (exists) store('Bench Press', 185);
+  const app = await openForm(squat);
+
+  await save('Bench Press', weight);
+  await wait(2000);
+
+  const bench = loadExercises(openAppDatabase()).find((exercise) => exercise.id !== squat)!;
+  await expectExercise(app, bench.id, 'Bench Press', exists ? 2 : 1);
+});
+
+test.each([false, true])('with Reduce Motion %s, the text pops in or not', async (on) => {
+  const setting = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(on);
+  store('Back Squat', 315);
+  await openForm();
+
+  await save('Back Squat', '320');
+
+  expect(scaleOfText()).toEqual([{ scale: on ? 1 : sizes.hellYea.popFrom }]);
+  setting.mockRestore();
+});
