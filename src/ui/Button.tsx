@@ -20,6 +20,15 @@ export function SecondaryButton({ label, onPress, disabled = false }: Props) {
   return <Button label={label} onPress={onPress} disabled={disabled} />;
 }
 
+/** A text link, such as Cancel. */
+export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+      <Text style={styles.linkLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Button({ label, onPress, disabled, main }: Props & { main?: boolean }) {
   return (
     // Pressable is React Native's bare touchable: it has no look of its own.
@@ -56,4 +65,12 @@ const styles = StyleSheet.create({
   },
   mainLabel: { color: colors.onAccent },
   secondaryLabel: { color: colors.text },
+  link: {
+    minHeight: sizes.link.height,
+    minWidth: sizes.minTouch,
+    // Only the text's width is tappable, not the whole line.
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  linkLabel: { fontSize: sizes.link.fontSize, color: colors.accent },
 });

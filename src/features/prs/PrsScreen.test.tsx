@@ -45,12 +45,12 @@ function expectRows(...expected: [string, string][]) {
 // The tests in a file share one database.
 beforeEach(() => openAppDatabase().execSync('DELETE FROM entries; DELETE FROM exercises'));
 
-test('with no PRs, shows a message, and New PR does nothing yet', async () => {
+test('with no PRs, shows a message, and New PR opens the form', async () => {
   const app = await renderRouter('./src/app');
 
   expect(screen.getByText('No PRs yet')).toBeOnTheScreen();
   await fireEvent.press(newPr());
-  expect(app.getPathname()).toBe('/');
+  expect(app.getPathname()).toBe('/new-pr');
 });
 
 test('shows one row per exercise, the most recently saved first', async () => {
