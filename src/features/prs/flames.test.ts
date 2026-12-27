@@ -120,8 +120,6 @@ test('embers start out of sight, fly up and are gone by the end', () => {
     expect(opacity.at(-1)).toBe(0);
     expect(y.every((up, i) => i === 0 || up < y[i - 1]!)).toBe(true);
   }
-  // Their delays are used as React keys.
-  expect(new Set(EMBERS.map(({ delayMs }) => delayMs)).size).toBe(EMBERS.length);
 });
 
 test('the text can be read over anything', () => {

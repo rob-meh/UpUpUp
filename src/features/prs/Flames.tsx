@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -20,102 +20,115 @@ import {
   STILL_FRAME,
 } from './flames';
 
+/** How long the fire waits for its picture. After this it starts anyway. */
+const LOAD_WAIT_MS = 300;
+
 const picture = require('./fire.webp') as ImageSourcePropType;
 
-/**
- * Fire that blasts up from the bottom and burns (SPEC.md 4.5). A window as big as one frame shows
- * part of the sheet, which jumps to the next frame 30 times a second. The native driver moves it
- * outside JavaScript, so it stays smooth while the next screen loads.
- */
+/** Fire that blasts up from the bottom and burns (SPEC.md 4.5). */
 export function Flames({ reduceMotion }: { reduceMotion: boolean }) {
-  const screen = useWindowDimensions();
+  return (
+    <View
+      testID="flames"
+      // Out of the way of taps and VoiceOver.
+      pointerEvents="none"
+      accessibilityElementsHidden
+      style={StyleSheet.absoluteFill}
+    >
+      {reduceMotion ? <StillFire /> : <Burning />}
+    </View>
+  );
+}
+
+function StillFire() {
+  const { fire, sheet } = fireSize(useWindowDimensions());
+  const { x, y } = frameOffset(STILL_FRAME, fire);
+  return (
+    <View style={[styles.window, fire]}>
+      <Image
+        testID="fire"
+        source={picture}
+        resizeMode="stretch"
+        style={[sheet, { transform: [{ translateX: x }, { translateY: y }] }]}
+      />
+    </View>
+  );
+}
+
+/**
+ * A window as big as one frame shows part of the sheet, which jumps to the next frame 30 times a
+ * second. The native driver moves it outside JavaScript, so it stays smooth while the next screen
+ * loads.
+ */
+function Burning() {
+  const { width, height } = useWindowDimensions();
   // Milliseconds since the start.
   const [clock] = useState(() => new Animated.Value(0));
-  const [loaded, setLoaded] = useState(false);
+  const animation = useRef<Animated.CompositeAnimation | null>(null);
 
-  useEffect(() => {
-    // Not before the picture is there, or the blast would be over by the time it shows.
-    if (reduceMotion || !loaded) return;
-    const animation = Animated.timing(clock, {
+  // Doesn't redraw anything, so the running animation keeps the views it is attached to.
+  const start = useCallback(() => {
+    if (animation.current) return;
+    animation.current = Animated.timing(clock, {
       toValue: FIRE_MS,
       duration: FIRE_MS,
       easing: Easing.linear,
       useNativeDriver: true,
     });
-    animation.start();
-    return () => animation.stop();
-  }, [reduceMotion, loaded, clock]);
+    animation.current.start();
+  }, [clock]);
 
-  const { fire, sheet } = fireSize(screen);
-  const shared = { testID: 'fire', source: picture, resizeMode: 'stretch' } as const;
+  useEffect(() => {
+    // `onLoad` starts it, so the blast isn't over by the time the picture shows. The timer is for
+    // when `onLoad` is late or never comes.
+    const timer = setTimeout(start, LOAD_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      animation.current?.stop();
+      animation.current = null;
+    };
+  }, [start]);
 
-  if (reduceMotion) {
-    const { x, y } = frameOffset(STILL_FRAME, fire);
-    return (
-      <Backdrop>
-        <View style={[styles.window, fire]}>
-          <Image
-            {...shared}
-            style={[sheet, { transform: [{ translateX: x }, { translateY: y }] }]}
-          />
-        </View>
-      </Backdrop>
-    );
-  }
+  const { fire, sheet, moves, embers } = useMemo(() => {
+    const follow = (inputRange: number[], outputRange: number[]) =>
+      clock.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
+    const size = fireSize({ width, height });
+    const { times, x, y } = fireKeyframes(size.fire);
+    return {
+      ...size,
+      moves: [{ translateX: follow(times, x) }, { translateY: follow(times, y) }],
+      embers: EMBERS.map((ember) => {
+        const flight = emberKeyframes(ember, { width, height });
+        return {
+          left: ember.x * width,
+          width: ember.size,
+          height: ember.size,
+          borderRadius: ember.size / 2,
+          opacity: follow(flight.times, flight.opacity),
+          transform: [
+            { translateX: follow(flight.times, flight.x) },
+            { translateY: follow(flight.times, flight.y) },
+          ],
+        };
+      }),
+    };
+  }, [clock, width, height]);
 
-  const follow = (inputRange: number[], outputRange: number[]) =>
-    clock.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
-  const { times, x, y } = fireKeyframes(fire);
   return (
-    <Backdrop>
+    <>
       <View style={[styles.window, fire]}>
         <Animated.Image
-          {...shared}
-          onLoad={() => setLoaded(true)}
-          style={[
-            sheet,
-            { transform: [{ translateX: follow(times, x) }, { translateY: follow(times, y) }] },
-          ]}
+          testID="fire"
+          source={picture}
+          resizeMode="stretch"
+          onLoad={start}
+          style={[sheet, { transform: moves }]}
         />
       </View>
-      {EMBERS.map((ember) => {
-        const flight = emberKeyframes(ember, screen);
-        return (
-          <Animated.View
-            key={ember.delayMs}
-            testID="ember"
-            style={[
-              styles.ember,
-              {
-                left: ember.x * screen.width,
-                width: ember.size,
-                height: ember.size,
-                borderRadius: ember.size / 2,
-                opacity: follow(flight.times, flight.opacity),
-                transform: [
-                  { translateX: follow(flight.times, flight.x) },
-                  { translateY: follow(flight.times, flight.y) },
-                ],
-              },
-            ]}
-          />
-        );
-      })}
-    </Backdrop>
-  );
-}
-
-/** Behind the text, and out of the way of taps and VoiceOver. */
-function Backdrop({ children }: { children: React.ReactNode }) {
-  return (
-    <View
-      testID="flames"
-      pointerEvents="none"
-      accessibilityElementsHidden
-      style={StyleSheet.absoluteFill}
-    >
-      {children}
-    </View>
+      {embers.map((ember, i) => (
+        <Animated.View key={i} testID="ember" style={[styles.ember, ember]} />
+      ))}
+    </>
   );
 }
 

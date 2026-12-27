@@ -290,6 +290,9 @@ test('fire blasts up behind the text once its picture is loaded, and ends with i
   await save('Back Squat', '320');
   expect(start).not.toHaveBeenCalled();
   await fireEvent(fire(), 'load');
+  // Loading again, or the timer for a slow picture, doesn't start it over.
+  await fireEvent(fire(), 'load');
+  await wait(500);
 
   // One native animation, long enough to still run while the exercise slides in.
   expect(start).toHaveBeenCalledTimes(1);
@@ -307,13 +310,13 @@ test('fire blasts up behind the text once its picture is loaded, and ends with i
   expect(screen.queryByTestId('flames')).toBeNull();
 
   expect(stop).not.toHaveBeenCalled();
-  await wait(2000);
+  await wait(1500);
   expect(flames()).toBeNull();
   expect(stop).toHaveBeenCalledTimes(1);
   restore();
 });
 
-test('a picture that never loads delays nothing', async () => {
+test('a picture that never says it loaded still burns, and delays nothing', async () => {
   const { start, restore } = watchFire();
   const id = store('Back Squat', 315);
   const app = await openForm();
@@ -321,9 +324,10 @@ test('a picture that never loads delays nothing', async () => {
   await save('Back Squat', '320');
   // Steel-colored underneath, so the form never shows through.
   expect(overlay()).toHaveStyle({ backgroundColor: colors.steel });
-  await wait(2000);
+  await wait(400);
+  expect(start).toHaveBeenCalledTimes(1);
+  await wait(1600);
 
-  expect(start).not.toHaveBeenCalled();
   restore();
   await expectExercise(app, id, 'Back Squat', 2);
 });
@@ -336,6 +340,7 @@ test('with Reduce Motion on, the fire stands still', async () => {
 
   await save('Back Squat', '320');
   await fireEvent(fire(), 'load');
+  await wait(500);
 
   expect(start).not.toHaveBeenCalled();
   expect(StyleSheet.flatten(fire().props.style).transform).toEqual([
