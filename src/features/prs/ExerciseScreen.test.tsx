@@ -87,6 +87,27 @@ test('tapping an exercise opens it, and the back link returns to the list', asyn
   expect(app.getPathname()).toBe('/');
 });
 
+test('a double tap opens the screen only once', async () => {
+  save('Bench Press', 'weight', { weight: 185, reps: 5 });
+  const app = await renderRouter('./src/app');
+  const row = screen.getByRole('button', { name: /Bench Press/ });
+
+  await fireEvent.press(row);
+  await fireEvent.press(row);
+  await act(() => router.back());
+
+  expect(app.getPathname()).toBe('/');
+});
+
+test('the back link goes to the list when there is no screen behind', async () => {
+  const { exerciseId } = save('Bench Press', 'weight', { weight: 185, reps: 5 });
+  const app = await open(exerciseId);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Back to PRs' }));
+
+  expect(app.getPathname()).toBe('/');
+});
+
 test.each(['99', 'abc'])('the unknown exercise %s goes to the list', async (id) => {
   const app = await renderRouter('./src/app', { initialUrl: `/exercise/${id}` });
 

@@ -25,8 +25,10 @@ export function BestCards({ bests, measure }: { bests: Best<Entry>[]; measure: M
                 {best && (
                   // `accessible` makes VoiceOver read the label and the value as one item.
                   <View accessible testID="best-card" style={styles.card}>
-                    <Text style={styles.label}>{formatGroup(best.group)}</Text>
-                    {/* A third of the screen is narrow, so a long value shrinks to fit. */}
+                    {/* A third of the screen is narrow, so long text shrinks to fit. */}
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={styles.label}>
+                      {formatGroup(best.group)}
+                    </Text>
                     <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>
                       {formatValue(best.entry, measure)}
                     </Text>

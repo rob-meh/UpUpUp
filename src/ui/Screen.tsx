@@ -35,7 +35,8 @@ export function Screen({ title, above, children }: Props) {
         style={[styles.screen, { paddingTop: insets.top + 12 }]}
       >
         {above}
-        <Text accessibilityRole="header" style={styles.title}>
+        {/* Capped: at the largest text sizes a long title would push the content off. */}
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={styles.title}>
           {title}
         </Text>
         {children}
