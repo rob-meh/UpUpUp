@@ -2,6 +2,8 @@ import {
   defaultRanking,
   keepTyped,
   measuresOn,
+  rankingOptions,
+  rankingText,
   rememberedMeasures,
   toggleMeasure,
   toSave,
@@ -161,4 +163,29 @@ test.each([
   [' Belt on ', 'Belt on'],
 ])('notes of %p are saved as %p', (notes, saved) => {
   expect(save({ notes })!.entry.notes).toBe(saved);
+});
+
+test('words each ranking', () => {
+  const all = rankingOptions(['distance', 'calories', 'time', 'reps', 'weight']);
+  expect(all.map(rankingText)).toEqual([
+    'Weight, heavier wins',
+    'Reps, more wins',
+    'Time, faster wins',
+    'Time, longer wins',
+    'Calories, more wins',
+    'Distance, more wins',
+  ]);
+});
+
+test('offers only the measures that are on', () => {
+  expect(rankingOptions([])).toEqual([]);
+  expect(rankingOptions(['calories']).map(rankingText)).toEqual(['Calories, more wins']);
+});
+
+test('a picked ranking is saved, and its measure is required', () => {
+  expect(save({ time: '' }, byTime)).toBeNull();
+  expect(save({ time: '130' }, byTime)?.ranking).toEqual(byTime);
+  // The 1 that Weight fills in counts when reps is what ranks.
+  const byReps: Ranking = { measure: 'reps', timeDirection: 'faster' };
+  expect(save({ weight: '' }, byReps)?.entry.reps).toBe(1);
 });
