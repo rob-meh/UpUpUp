@@ -367,13 +367,16 @@ test('a tapped name is edited, and saved trimmed', async () => {
 
   await editName(1);
   expect(nameField(1).props.placeholder).toBe('Ex 1');
+  // Without it, the keyboard would need a second tap.
+  expect(nameField(1).props.autoFocus).toBe(true);
   await typeName(1, ' WB ');
   await done(1);
 
   noNameField();
-  expect(screen.getByText('WB', { normalizer: (text) => text })).toHaveStyle({
-    color: colors.text,
-  });
+  const shown = screen.getByText('WB', { normalizer: (text) => text });
+  expect(shown).toHaveStyle({ color: colors.text });
+  // One line, so that a long name is cut off.
+  expect(shown.props.numberOfLines).toBe(1);
   expect(button('Round 1, WB, blank')).toBeOnTheScreen();
   await editName(1);
   expect(nameField(1).props.value).toBe('WB');
