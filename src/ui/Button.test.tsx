@@ -63,6 +63,25 @@ test('the key drops and vibrates on touch-down, and not again on release', async
   expect(face()).toHaveStyle(up);
   expect(vibrations()).toEqual(['heavy']);
   expect(onPress).toHaveBeenCalledTimes(1);
+
+  // The touch is over, so a press from VoiceOver now vibrates on its own.
+  await fireEvent.press(button());
+
+  expect(vibrations()).toEqual(['heavy', 'heavy']);
+});
+
+test('a tap quicker than the way down still shows the key down', async () => {
+  await render(<MainButton label="Save" onPress={jest.fn()} />);
+
+  // No time passes between the two, on Jest's fake clock.
+  await fireEvent(button(), 'pressIn');
+  await fireEvent.press(button());
+
+  expect(face()).toHaveStyle(down);
+
+  await settle();
+
+  expect(face()).toHaveStyle(up);
 });
 
 // React Native's order for a press held 130 ms or longer.
