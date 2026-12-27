@@ -86,6 +86,33 @@ export function defaultRanking(on: readonly Measure[]): Ranking | null {
   return measure ? { measure, timeDirection: 'faster' } : null;
 }
 
+const MEASURE_NAMES: Record<Measure, string> = {
+  weight: 'Weight',
+  reps: 'Reps',
+  time: 'Time',
+  calories: 'Calories',
+  distance: 'Distance',
+};
+
+/** A ranking as the form words it, such as "Weight, heavier wins". */
+export function rankingText({ measure, timeDirection }: Ranking): string {
+  const wins =
+    measure === 'weight' ? 'heavier' : measure === 'time' ? timeDirection : ('more' as const);
+  return `${MEASURE_NAMES[measure]}, ${wins} wins`;
+}
+
+/** What a new exercise can be ranked by: the measures that are on, in the order of the chips. */
+export function rankingOptions(on: readonly Measure[]): Ranking[] {
+  return MEASURES.filter((measure) => on.includes(measure)).flatMap((measure): Ranking[] =>
+    measure === 'time'
+      ? [
+          { measure, timeDirection: 'faster' },
+          { measure, timeDirection: 'longer' },
+        ]
+      : [{ measure, timeDirection: 'faster' }],
+  );
+}
+
 export function repsText(reps: string | null, on: readonly Measure[]): string {
   return reps ?? (on.includes('weight') ? '1' : '');
 }
@@ -102,12 +129,12 @@ export function typeTime(previous: string, text: string): string {
 }
 
 /**
- * What to save, or null while something is missing or invalid. `known` is the ranking of the
- * exercise with this name, or null if the name is new.
+ * What to save, or null while something is missing or invalid. `fixed` is the ranking of the
+ * exercise with this name, or the one picked for a new name. Null follows the default.
  */
-export function toSave(fields: NewPrFields, known: Ranking | null, now: Date): Save | null {
-  const on = measuresOn(fields.chosen, known?.measure ?? null);
-  const ranking = known ?? defaultRanking(on);
+export function toSave(fields: NewPrFields, fixed: Ranking | null, now: Date): Save | null {
+  const on = measuresOn(fields.chosen, fixed?.measure ?? null);
+  const ranking = fixed ?? defaultRanking(on);
   if (cleanName(fields.name) === '' || !ranking) return null;
 
   let invalid = false;

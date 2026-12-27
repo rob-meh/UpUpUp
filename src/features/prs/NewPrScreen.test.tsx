@@ -792,3 +792,100 @@ test('ranked reps typed beside Weight stay under a new name', async () => {
   expectChips('Reps');
   expect(field('Reps')).toHaveDisplayValue('15');
 });
+
+const line = (ranking: string) => button(`Ranked by: ${ranking}`);
+const noLine = () => expect(screen.queryByText(/^Ranked by:/)).toBeNull();
+
+/** Opens the list under the line and taps a row in it. */
+async function pickRanking(from: string, to: string) {
+  await fireEvent.press(line(from));
+  await fireEvent.press(within(screen.getByTestId('rankings')).getByRole('button', { name: to }));
+}
+
+test('the default ranking follows the chips and locks none of them', async () => {
+  await openForm();
+  expect(line('Weight, heavier wins')).toBeOnTheScreen();
+  expect(chip('Weight')).toBeEnabled();
+
+  await fireEvent.press(chip('Weight'));
+  noLine();
+  await fireEvent.press(chip('Calories'));
+  expect(line('Calories, more wins')).toBeOnTheScreen();
+  await fireEvent.press(chip('Time'));
+  expect(line('Time, faster wins')).toBeOnTheScreen();
+  expect(chip('Time')).toBeEnabled();
+});
+
+test('the list offers the measures that are on, and the marked row picks nothing', async () => {
+  await openForm();
+  await fireEvent.press(chip('Time'));
+  await fireEvent.press(line('Weight, heavier wins'));
+
+  const list = within(screen.getByTestId('rankings'));
+  expect(
+    list.getAllByRole('button').map((row) => within(row).getByText(/./).props.children),
+  ).toEqual(['Weight, heavier wins', 'Reps, more wins', 'Time, faster wins', 'Time, longer wins']);
+
+  await fireEvent.press(list.getByRole('button', { name: 'Weight, heavier wins' }));
+  expect(screen.queryByTestId('rankings')).toBeNull();
+  expect(chip('Weight')).toBeEnabled();
+});
+
+test('picking longer time locks Time, and is what gets stored', async () => {
+  await openForm();
+  await type('Exercise', 'Plank');
+  await fireEvent.press(chip('Weight'));
+  await fireEvent.press(chip('Time'));
+  await pickRanking('Time, faster wins', 'Time, longer wins');
+
+  expect(line('Time, longer wins')).toBeOnTheScreen();
+  expect(screen.queryByTestId('rankings')).toBeNull();
+  expect(chip('Time')).toBeDisabled();
+  expect(button('Save')).toBeDisabled();
+  await type('Time', '130');
+  // The pick stays when Weight, which would be the default, comes back on.
+  await fireEvent.press(chip('Weight'));
+  expect(line('Time, longer wins')).toBeOnTheScreen();
+  await fireEvent.press(button('Save'));
+
+  expect(stored()[0]?.ranking).toEqual({ measure: 'time', timeDirection: 'longer' });
+});
+
+test('a known name has no line, closes the list and keeps the pick for the next new name', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await fireEvent.press(chip('Time'));
+  await pickRanking('Weight, heavier wins', 'Time, longer wins');
+  await type('Time', '130');
+  await fireEvent.press(line('Time, longer wins'));
+
+  await type('Exercise', 'Bike');
+  noLine();
+  expect(screen.queryByTestId('rankings')).toBeNull();
+  // Bike is ranked by calories, so Time is free here.
+  expect(chip('Calories')).toBeDisabled();
+  // The typed time keeps Time on, and here it can be turned off.
+  expect(chip('Time')).toBeSelected();
+  await fireEvent.press(chip('Time'));
+  expect(chip('Time')).not.toBeSelected();
+
+  await type('Exercise', 'Bike Sprint');
+  expect(line('Time, longer wins')).toBeOnTheScreen();
+  expect(screen.queryByTestId('rankings')).toBeNull();
+  expect(chip('Time')).toBeSelected();
+  expect(chip('Time')).toBeDisabled();
+});
+
+test('picked Reps stays on without Weight, blank until typed', async () => {
+  await openForm();
+  await type('Exercise', 'Pull-up');
+  await pickRanking('Weight, heavier wins', 'Reps, more wins');
+  await fireEvent.press(chip('Weight'));
+
+  expect(chip('Reps')).toBeSelected();
+  expect(chip('Reps')).toBeDisabled();
+  expect(field('Reps')).toHaveDisplayValue('');
+  expect(button('Save')).toBeDisabled();
+  await type('Reps', '12');
+  expect(button('Save')).toBeEnabled();
+});

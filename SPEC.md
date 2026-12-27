@@ -61,6 +61,7 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 
 - Only the chosen measures show fields
 - The measure the exercise is ranked by is required: its chip stays on, and Save is disabled until it is filled in
+- For a new exercise, the default ranking doesn't lock its chip: it can be turned off, and the ranking follows the chips. A picked ranking locks its chip, also across name changes. To turn that chip off, pick another measure first; there is no going back to the default
 - Other measures are optional; a blank one is not saved (reps are never blank while Weight is on)
 - Any entry with a weight has reps, whatever the exercise is ranked by. When Weight is on, Reps is on too, filled in, starting at 1 and never blank
 - The form opens with Weight and Reps on
@@ -88,6 +89,7 @@ Entering values:
 
 - Weight: heavier wins. Reps, calories, distance: more wins
 - Time: faster wins unless the user picks longer
+- On the New PR form, the "Ranked by" line lists the measures that are on, with both faster and longer for time. With nothing on there is no line. A pick is kept while the typed name passes through a known exercise's, which shows no line
 - The ranking can be changed later from the exercise screen, but only to a measure that every entry has. Bests update straight away and no data is lost
 - Grouping: weight-ranked exercises group by reps; time-ranked exercises with distances group by distance, and entries without one go in a "No distance" group; others are ungrouped
 - The "No distance" group goes last
