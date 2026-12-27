@@ -1,4 +1,12 @@
-import { loadForTarget, totalWeight, type Bar, type Plate } from './plateMath';
+import {
+  addPlate,
+  countOf,
+  loadForTarget,
+  removePlate,
+  totalWeight,
+  type Bar,
+  type Plate,
+} from './plateMath';
 
 describe('totalWeight', () => {
   it('is the bar alone with no plates', () => {
@@ -8,6 +16,37 @@ describe('totalWeight', () => {
 
   it('counts each plate on both sides, 55s included', () => {
     expect(totalWeight(45, [55, 45, 2.5])).toBe(250);
+  });
+});
+
+describe('adding and removing plates', () => {
+  it('counts one plate size', () => {
+    expect(countOf([45, 45, 5], 45)).toBe(2);
+    expect(countOf([45, 45, 5], 25)).toBe(0);
+  });
+
+  it('keeps the heaviest first', () => {
+    expect(addPlate([45, 5], 25)).toEqual([45, 25, 5]);
+    expect(addPlate([45, 5], 55)).toEqual([55, 45, 5]);
+  });
+
+  it('stops at 10 of a plate', () => {
+    const ten = Array<Plate>(10).fill(45);
+    expect(addPlate(ten, 45)).toEqual(ten);
+    expect(addPlate(ten, 5)).toEqual([...ten, 5]);
+  });
+
+  it('removes one plate, or nothing when there is none', () => {
+    expect(removePlate([45, 45, 5], 45)).toEqual([45, 5]);
+    expect(removePlate([45, 5], 25)).toEqual([45, 5]);
+    expect(removePlate([], 25)).toEqual([]);
+  });
+
+  it('leaves the list it was given alone', () => {
+    const perSide: Plate[] = [45, 5];
+    addPlate(perSide, 25);
+    removePlate(perSide, 5);
+    expect(perSide).toEqual([45, 5]);
   });
 });
 
