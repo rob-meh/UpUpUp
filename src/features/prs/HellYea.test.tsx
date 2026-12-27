@@ -4,7 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 
 import { openAppDatabase } from '../../db/database';
-import { sizes } from '../../ui/theme';
+import { colors, sizes } from '../../ui/theme';
+import { FIRE_MS } from './flames';
 import { loadExercises, saveEntry } from './store';
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -250,4 +251,102 @@ test('with Reduce Motion on, the text just appears', async () => {
   await save('Back Squat', '320');
 
   expect(scaleOfText()).toEqual([{ scale: 1 }]);
+});
+
+/** Watches the one animation that moves the fire. `restore` it at the end. */
+function watchFire() {
+  const { timing } = Animated;
+  const start = jest.fn();
+  const stop = jest.fn();
+  const spy = jest.spyOn(Animated, 'timing').mockImplementation((value, config) => {
+    const animation = timing(value, config);
+    if (config.toValue !== FIRE_MS) return animation;
+    return {
+      ...animation,
+      start: (callback) => {
+        start(config);
+        animation.start(callback);
+      },
+      stop: () => {
+        stop();
+        animation.stop();
+      },
+    };
+  });
+  return { start, stop, restore: () => spy.mockRestore() };
+}
+
+// They are hidden from VoiceOver, so they have to be asked for.
+const hidden = { includeHiddenElements: true };
+const flames = () => screen.queryByTestId('flames', hidden);
+const fire = () => screen.getByTestId('fire', hidden);
+
+test('fire blasts up behind the text once its picture is loaded, and ends with it', async () => {
+  const { start, stop, restore } = watchFire();
+  store('Back Squat', 315);
+  await openForm();
+  expect(flames()).toBeNull();
+
+  await save('Back Squat', '320');
+  expect(start).not.toHaveBeenCalled();
+  await fireEvent(fire(), 'load');
+  // Loading again, or the timer for a slow picture, doesn't start it over.
+  await fireEvent(fire(), 'load');
+  await wait(500);
+
+  // One native animation, long enough to still run while the exercise slides in.
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(start).toHaveBeenCalledWith(
+    expect.objectContaining({ duration: FIRE_MS, useNativeDriver: true }),
+  );
+  expect(screen.getAllByTestId('ember', hidden).length).toBeGreaterThan(0);
+  // Steel, fire, then the text on top. Never in the way of a tap or VoiceOver.
+  expect(overlay()!.children).toEqual([
+    screen.getByTestId('diamond-plate'),
+    flames(),
+    button('HELL YEA!'),
+  ]);
+  expect(flames()).toHaveProp('pointerEvents', 'none');
+  expect(screen.queryByTestId('flames')).toBeNull();
+
+  expect(stop).not.toHaveBeenCalled();
+  await wait(1500);
+  expect(flames()).toBeNull();
+  expect(stop).toHaveBeenCalledTimes(1);
+  restore();
+});
+
+test('a picture that never says it loaded still burns, and delays nothing', async () => {
+  const { start, restore } = watchFire();
+  const id = store('Back Squat', 315);
+  const app = await openForm();
+
+  await save('Back Squat', '320');
+  // Steel-colored underneath, so the form never shows through.
+  expect(overlay()).toHaveStyle({ backgroundColor: colors.steel });
+  await wait(400);
+  expect(start).toHaveBeenCalledTimes(1);
+  await wait(1600);
+
+  restore();
+  await expectExercise(app, id, 'Back Squat', 2);
+});
+
+test('with Reduce Motion on, the fire stands still', async () => {
+  const { start, restore } = watchFire();
+  reduceMotionSetting.mockResolvedValue(true);
+  store('Back Squat', 315);
+  await openForm();
+
+  await save('Back Squat', '320');
+  await fireEvent(fire(), 'load');
+  await wait(500);
+
+  expect(start).not.toHaveBeenCalled();
+  expect(StyleSheet.flatten(fire().props.style).transform).toEqual([
+    { translateX: expect.any(Number) },
+    { translateY: expect.any(Number) },
+  ]);
+  expect(screen.queryAllByTestId('ember', hidden)).toEqual([]);
+  restore();
 });

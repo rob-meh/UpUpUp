@@ -8,6 +8,11 @@ export const colors = {
   mutedText: '#A6ABB3', // also inactive tabs
   accent: '#FF7A1A',
   onAccent: '#0E0F11',
+  // "HELL YEA!" (SPEC.md 4.5)
+  steel: '#3E444B', // under the diamond plate picture, and its average color
+  hellYeaText: '#FFF4D6', // white-hot
+  hellYeaOutline: '#0E0F11',
+  ember: '#FFC24A',
   border: '#6B717B', // inputs, chips, Grid lines
   tabBarBorder: '#2A2D33',
   barbellShaft: '#8B919A', // shaft and sleeve
@@ -53,6 +58,8 @@ export const sizes = {
     popMs: 250,
     popFrom: 0.6,
     text: { fontSize: 72, fontWeight: '900' },
+    outline: 5, // around each letter
+    drop: 5, // how far the outline reaches down, which lifts the text off the steel
   },
   stepChip: { height: 48, borderRadius: 24, gap: 8, paddingHorizontal: 0 },
   tally: { countFontSize: 140, countFontWeight: '800', gap: 14, bottomPadding: 14 },
