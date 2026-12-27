@@ -113,6 +113,8 @@ export function NewPrScreen() {
     );
     // Not the Reps that Weight adds: the user's taps, and a locked measure.
     const own = ranking ? [...active, ranking.measure] : active;
+    // Weight would bring turned-off reps back, number and all.
+    if (!on.includes('reps')) setReps(null);
     (match ? setKnownChosen : setChosen)(keepTyped(base, own, on, fields));
   }
 

@@ -749,3 +749,46 @@ test("Save uses a known exercise's ranking", async () => {
 
   expect(stored()[0]!.entries).toHaveLength(2);
 });
+
+test('reps turned off stay off when the name is retyped', async () => {
+  storeBikeAndSquat();
+  await openForm();
+  await type('Reps', '15');
+  await type('Exercise', 'Bike');
+  await type('Calories', '50');
+  await tap('Reps');
+
+  await type('Exercise', 'Bik');
+  await type('Exercise', 'Bike');
+  await tap('Save');
+
+  const bike = stored().find((exercise) => exercise.name === 'Bike')!;
+  expect(bike.entries.find((entry) => entry.calories === 50)).toMatchObject({ reps: null });
+});
+
+test('ranked reps typed beside Weight stay under a new name', async () => {
+  saveEntry(openAppDatabase(), {
+    name: 'Dip',
+    entry: {
+      date: '2026-03-01',
+      weight: 25,
+      reps: 8,
+      time: null,
+      calories: null,
+      distance: null,
+      distanceUnit: null,
+      notes: null,
+    },
+    measures: ['weight', 'reps'],
+    ranking: { measure: 'reps', timeDirection: 'faster' },
+  });
+  await openForm();
+  await type('Exercise', 'Dip');
+  await type('Reps', '15');
+
+  await type('Exercise', 'Dips');
+  await tap('Weight');
+
+  expectChips('Reps');
+  expect(field('Reps')).toHaveDisplayValue('15');
+});
