@@ -8,3 +8,20 @@ jest.mock('expo-sqlite', () => {
   const { db } = openTestDatabase();
   return { openDatabaseSync: () => db };
 });
+
+// The key-value store, kept in memory. Like the database, it lasts for the whole test file.
+jest.mock('expo-sqlite/kv-store', () => {
+  const items = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItemSync: (key: string) => items.get(key) ?? null,
+      setItemSync: (key: string, value: string) => void items.set(key, value),
+      removeItemSync: (key: string) => items.delete(key),
+      clearSync: () => {
+        items.clear();
+        return true;
+      },
+    },
+  };
+});

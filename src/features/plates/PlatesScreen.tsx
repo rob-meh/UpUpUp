@@ -4,11 +4,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SecondaryButton } from '../../ui/Button';
 import { Screen } from '../../ui/Screen';
 import { colors, sizes } from '../../ui/theme';
+import { loadBar, saveBar } from './barChoice';
+import { BarPicker } from './BarPicker';
 import { PlateRow } from './PlateRow';
 import { addPlate, countOf, removePlate, totalWeight, type Bar, type Plate } from './plateMath';
-
-// Issue #9 adds the choice of bar.
-const BAR: Bar = 45;
 
 // Two cards to a row.
 const ROWS: readonly (readonly [Plate, Plate])[] = [
@@ -22,12 +21,21 @@ export function PlatesScreen() {
   // One side of the bar, heaviest first.
   const [perSide, setPerSide] = useState<Plate[]>([]);
 
+  // Passing the function, not its result, reads storage only on the first render.
+  const [bar, setBar] = useState<Bar>(loadBar);
+
+  function chooseBar(choice: Bar) {
+    setBar(choice);
+    saveBar(choice);
+  }
+
   return (
     <Screen title="Plates">
       {/* Scrolls on small phones and with large text. */}
       <ScrollView contentContainerStyle={styles.content}>
+        <BarPicker bar={bar} onChange={chooseBar} />
         <Text testID="total" style={styles.total}>
-          {totalWeight(BAR, perSide)}
+          {totalWeight(bar, perSide)}
           <Text style={styles.unit}> lb</Text>
         </Text>
         {ROWS.map((row) => (
