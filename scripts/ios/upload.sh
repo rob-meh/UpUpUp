@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Signs the archive with Apple's cloud-managed certificate and uploads it to App Store Connect.
 # This repository and its logs are public: xcodebuild's output names the account holder, so it
-# goes to a file, and only error lines are printed, with identities removed.
+# goes to a file, and only error lines are printed, with identities removed (redact.pl).
 set -euo pipefail
 umask 077
 : "${RUNNER_TEMP:?}" "${BUILD_NUMBER:?}"
@@ -55,29 +55,6 @@ cat >"$work/ExportOptions.plist" <<PLIST
 </plist>
 PLIST
 
-# Prints the log without identities. It reads the whole log first, to learn the account holder's
-# name wherever it appears, then removes that name everywhere
-redact() {
-  perl -e '
-    my @lines = <STDIN>;
-    my %names;
-    for (@lines) {
-      $names{$1} = 1 while /(?:Distribution|Development|Developer): ([^(":]+?) \([A-Z0-9]{10}\)/g;
-      $names{$1} = 1 while /\b(?:team|provider)(?: ?name)?\s*[=:]?\s*(?:"|“|‘)(.+?)(?:"|”|’)/gi;
-      $names{$1} = 1 while /\b(?:team|provider) ?name\s*[=:]\s*([^",;{}\n]+)/gi;
-    }
-    my @names = sort { length $b <=> length $a } grep { length > 2 } keys %names;
-    for (@lines) {
-      for my $var (qw(APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID)) { s/\Q$ENV{$var}\E/[redacted]/gi }
-      s/\b((?:Apple|iPhone|iOS|Mac) (?:Distribution|Development|Developer)|Developer ID \w+):.*/$1: [redacted]/;
-      for my $name (@names) { s/\Q$name\E/[redacted]/gi }
-      s/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/[redacted]/g;
-      s/[^"\x27:=]*\((?:Individual|[A-Z0-9]{10})\)/ [redacted]/g;
-      print;
-    }
-  '
-}
-
 if xcodebuild -exportArchive \
   -archivePath "$RUNNER_TEMP/UpUpUp.xcarchive" \
   -exportOptionsPlist "$work/ExportOptions.plist" \
@@ -90,8 +67,8 @@ if xcodebuild -exportArchive \
   echo "Uploaded build $BUILD_NUMBER. It shows in TestFlight once Apple has processed it."
 else
   echo 'The upload failed. Error lines, with identities removed:'
-  redact <"$work/export.log" >"$work/redacted.log"
-  { grep -E 'error|Error|ITMS-|FAILED' "$work/redacted.log" || echo '(no error lines found)'; } |
-    cut -c1-600 | sed -n '1,40p'
+  perl "$(dirname "$0")/redact.pl" <"$work/export.log" >"$work/errors.log"
+  [ -s "$work/errors.log" ] || echo '(no error lines found)'
+  cut -c1-600 "$work/errors.log" | sed -n '1,40p'
   exit 1
 fi
