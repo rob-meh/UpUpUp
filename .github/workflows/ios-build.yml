@@ -20,12 +20,21 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    # TEMPORARY: macos-26 leg while xcode-27 hands out no runners
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: xcode-27
+            xcode: '27.1'
+          - runner: macos-26
+            xcode: '26.6'
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
       APP_BUILD: testflight
       BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
