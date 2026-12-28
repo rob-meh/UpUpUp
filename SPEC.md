@@ -201,12 +201,12 @@ Using both together:
 - How work is planned, reviewed and merged, and when to ask: see [CLAUDE.md](CLAUDE.md)
 
 ## 9. Done means
-- [ ] A PR can be added, edited and deleted, and survives restarting the app
-- [ ] Each exercise ranks correctly, including faster vs. longer times
-- [ ] "HELL YEA!" appears only for a new best
-- [ ] Both counter modes keep their state after closing the app
-- [ ] Every row in the plate table (6.2) passes as a test
-- [ ] Everything works with no connection once installed (fully testable only in a real build, see 2.1)
+- [x] A PR can be added, edited and deleted, and survives restarting the app
+- [x] Each exercise ranks correctly, including faster vs. longer times
+- [x] "HELL YEA!" appears only for a new best
+- [x] Both counter modes keep their state after closing the app
+- [x] Every row in the plate table (6.2) passes as a test
+- [ ] Everything works with no connection once installed (not ticked: needs a real build to test fully, see 2.1)
 
 ## 10. Build order
 1. Project setup, tooling, CI and previews
