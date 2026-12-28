@@ -11,8 +11,9 @@ import { TouchAwayContext } from './touchAway';
 /**
  * Reset from SPEC.md section 5: a second tap within 3 seconds confirms, and
  * tapping anything else cancels. Put it inside a `Screen` in a tab.
+ * `compact` is for one in a row of keys, like Grid's.
  */
-export function ResetButton({ onReset }: { onReset: () => void }) {
+export function ResetButton({ onReset, compact }: { onReset: () => void; compact?: boolean }) {
   const [armed, setArmed] = useState(false);
   const onTouchAway = useContext(TouchAwayContext);
   const navigation = useNavigation<BottomTabNavigationProp<ParamListBase>>();
@@ -46,7 +47,12 @@ export function ResetButton({ onReset }: { onReset: () => void }) {
   return (
     // Keeps a touch on this button from reaching the Screen, which would cancel.
     <View style={styles.wrapper} onTouchStart={(event) => event.stopPropagation()}>
-      <SecondaryButton label={armed ? 'Tap to confirm' : 'Reset'} onPress={handlePress} heavy />
+      <SecondaryButton
+        label={armed ? 'Tap to confirm' : 'Reset'}
+        onPress={handlePress}
+        heavy
+        compact={compact}
+      />
     </View>
   );
 }

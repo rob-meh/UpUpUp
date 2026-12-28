@@ -4,14 +4,18 @@ import {
   backspace,
   columnTotal,
   createGrid,
+  displayName,
   Digit,
   grandTotal,
   Grid,
   next,
+  parseGrid,
   removeColumn,
+  removeRound,
   renameColumn,
   resetGrid,
   roundTotal,
+  serializeGrid,
   selectCell,
   typeDigit,
 } from './gridLogic';
@@ -232,6 +236,67 @@ describe('columns', () => {
   });
 });
 
+describe('removing a round', () => {
+  // Three rounds: 1 2 / 3 4 / 5 6.
+  const three = filled(1, 2, 3, 4, 5, 6);
+
+  it.each([
+    [
+      0,
+      [
+        [3, 4],
+        [5, 6],
+      ],
+    ],
+    [
+      1,
+      [
+        [1, 2],
+        [5, 6],
+      ],
+    ],
+    [
+      2,
+      [
+        [1, 2],
+        [3, 4],
+      ],
+    ],
+  ])('drops round %i and its numbers', (round, rounds) => {
+    expect(removeRound(three, round).rounds).toEqual(rounds);
+    expect(three.rounds).toHaveLength(3);
+  });
+
+  it('cannot remove the only round, or one that does not exist', () => {
+    const one = createGrid();
+    expect(removeRound(one, 0)).toBe(one);
+    expect(removeRound(three, 3)).toBe(three);
+  });
+
+  it('keeps the same cell selected when an earlier round is removed', () => {
+    const grid = removeRound(type(selectCell(three, 1, 1), 7), 0);
+    expect(grid.selected).toEqual({ round: 0, column: 1 });
+    expect(type(grid, 8).rounds[0]).toEqual([3, 78]);
+  });
+
+  it('keeps the same cell selected when a later round is removed', () => {
+    const grid = removeRound(selectCell(three, 0, 1), 2);
+    expect(grid.selected).toEqual({ round: 0, column: 1 });
+  });
+
+  it('selects the round that takes the place of a removed selected round', () => {
+    const grid = removeRound(type(selectCell(three, 1, 1), 7), 1);
+    expect(grid.selected).toEqual({ round: 1, column: 1 });
+    expect(type(grid, 8).rounds[1]).toEqual([5, 8]);
+  });
+
+  it('selects the round before when the selected last round is removed', () => {
+    const grid = removeRound(selectCell(three, 2, 1), 2);
+    expect(grid.selected).toEqual({ round: 1, column: 1 });
+    expect(grid.replaceOnDigit).toBe(true);
+  });
+});
+
 describe('reset', () => {
   it('clears the numbers and goes back to round 1, keeping columns and names', () => {
     const grid = renameColumn(addColumn(filled(1, 2, 3)), 0, 'WB');
@@ -242,4 +307,72 @@ describe('reset', () => {
       replaceOnDigit: true,
     });
   });
+});
+
+test('a blank or spaces-only name is shown as the hint text', () => {
+  expect(displayName('', 0)).toBe('Ex 1');
+  expect(displayName('   ', 1)).toBe('Ex 2');
+  expect(displayName(' WB ', 0)).toBe('WB');
+});
+
+const saved = {
+  columns: ['WB', ''],
+  rounds: [
+    [0, null],
+    [null, 999],
+  ],
+  selected: { round: 1, column: 1 },
+  replaceOnDigit: false,
+};
+
+test('a grid reads back as it was saved', () => {
+  const columns = ['A', '', 'C', 'D', 'E'];
+  const grid: Grid = {
+    columns,
+    rounds: [[0, null, 999, 1, 2]],
+    selected: { round: 0, column: 4 },
+    replaceOnDigit: false,
+  };
+
+  expect(parseGrid(serializeGrid(grid))).toEqual(grid);
+});
+
+test('names are trimmed and unknown fields ignored', () => {
+  const text = JSON.stringify({ ...saved, columns: [' WB ', '  '], later: true });
+
+  expect(parseGrid(text)).toEqual(saved);
+});
+
+test.each([
+  ['nothing', null],
+  ['not JSON', '{oops'],
+  ['null', 'null'],
+  ['a number', '7'],
+  ['a string', '"grid"'],
+  ['an array', '[]'],
+])('%s gives a new grid', (_, text) => {
+  expect(parseGrid(text)).toEqual(createGrid());
+});
+
+test.each<[string, object]>([
+  ['columns missing', { columns: undefined }],
+  ['no columns', { columns: [], rounds: [[]] }],
+  ['a name that is not text', { columns: ['WB', 2] }],
+  ['no rounds', { rounds: [] }],
+  ['a short round', { rounds: [[1, 2], [3]] }],
+  ['a long round', { rounds: [[1, 2, 3]] }],
+  ['a round that is not a list', { rounds: [null] }],
+  ['a cell below 0', { rounds: [[-1, null]] }],
+  ['a cell over 999', { rounds: [[1000, null]] }],
+  ['a cell with a fraction', { rounds: [[1.5, null]] }],
+  ['a cell that is text', { rounds: [['1', null]] }],
+  ['selection missing', { selected: undefined }],
+  ['selected round outside', { selected: { round: 2, column: 0 } }],
+  ['selected column outside', { selected: { round: 0, column: 2 } }],
+  ['selected round below 0', { selected: { round: -1, column: 0 } }],
+  ['selected column with a fraction', { selected: { round: 0, column: 0.5 } }],
+  ['replaceOnDigit missing', { replaceOnDigit: undefined }],
+  ['replaceOnDigit as text', { replaceOnDigit: 'true' }],
+])('%s gives a new grid', (_, wrong) => {
+  expect(parseGrid(JSON.stringify({ ...saved, ...wrong }))).toEqual(createGrid());
 });

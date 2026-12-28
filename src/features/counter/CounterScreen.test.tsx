@@ -393,11 +393,15 @@ test('a failed read does not overwrite the saved tally', async () => {
   const busy = () => {
     throw new Error('storage is busy');
   };
-  // Both tries of the next load.
-  jest.spyOn(Storage, 'getItemSync').mockImplementationOnce(busy).mockImplementationOnce(busy);
+  // Both tries of the next load, and only the tally's.
+  const read = Storage.getItemSync.bind(Storage);
+  const spy = jest
+    .spyOn(Storage, 'getItemSync')
+    .mockImplementation((key) => (key === 'counter.tally' ? busy() : read(key)));
 
   await open();
   expect(count()).toHaveTextContent('0', { exact: true });
+  spy.mockRestore();
   await reopen();
 
   expect(count()).toHaveTextContent('1', { exact: true });
