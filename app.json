@@ -7,8 +7,13 @@
     "platforms": ["ios"],
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.partydadindustries.upupup",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "plugins": ["expo-router"],
     "owner": "party-dad-industries",
