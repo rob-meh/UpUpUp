@@ -6,7 +6,8 @@
 use strict;
 use warnings;
 use utf8;
-use open qw(:std :utf8);
+use Encode qw(decode);
+binmode STDOUT, ':encoding(UTF-8)';
 
 my $bundle = 'com.partydadindustries.upupup';
 my %harmless = map { $_ => 1 } 'iOS Distribution', 'Apple Distribution', 'iOS App Store', $bundle;
@@ -26,7 +27,28 @@ my @quotes = (
   [qr/"/, qr/"/],
 );
 
-my @lines = <STDIN>;
+# Words Apple writes with a capital. None of them is part of anyone's name
+my %apple = map { $_ => 1 } qw(API Access Account Accounts Agreement App Apple Certificate
+  Certificates Cloud Connect Developer Development Distribution ID Identifiers License Please
+  Profile Profiles Program Provisioning Store Team TestFlight Xcode);
+
+# Apple's own message, as in `Code=0 "Cloud signing permission error"`, which the plain `error:`
+# line repeats and must keep. One with a capital this list can't explain may hold a name
+sub apple_message {
+  my ($before, $text) = @_;
+  return 0 unless $before =~ /\bCode=-?\d+ $/;
+  my (undef, @rest) = split ' ', $text;
+  return !grep { /^\W*(\p{Lu}\w*)/ && !$apple{$1} } @rest;
+}
+
+# A key in JSON, such as "title": in a reply from Apple's servers. The word is no name
+sub json_key {
+  my ($before, $after) = @_;
+  return $before =~ /(?:^|[{,\[])\s*$/ && $after =~ /^\s*:/;
+}
+
+# A byte that isn't valid UTF-8 becomes a replacement character instead of stopping the script
+my @lines = map { decode('UTF-8', $_) } <STDIN>;
 my %names;
 
 # Learns what to remove from the whole log, before printing any of it
@@ -35,6 +57,8 @@ for my $line (@lines) {
     my ($open, $close) = @$quote;
     while ($line =~ /$open(.*?)$close/g) {
       my $text = $1;
+      my ($before, $after) = (substr($line, 0, $-[0]), substr($line, $+[0]));
+      next if apple_message($before, $text) || json_key($before, $after);
       # A long sentence is removed where it is quoted, but is not a name to look for elsewhere:
       # xcodebuild repeats its error messages unquoted, and those are what explain a failure
       $names{$text} = 1 if !harmless($text) && length $text <= 80 && split(' ', $text) <= 8;

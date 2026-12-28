@@ -8,12 +8,10 @@ const env = {
   ASC_ISSUER_ID: '11111111-2222-3333-4444-555555555555',
 };
 
-const redact = (...lines: string[]) =>
-  execFileSync('perl', [path.join(__dirname, 'redact.pl')], {
-    input: lines.join('\n') + '\n',
-    env,
-    encoding: 'utf8',
-  });
+const run = (input: string | Buffer) =>
+  execFileSync('perl', [path.join(__dirname, 'redact.pl')], { input, env, encoding: 'utf8' });
+
+const redact = (...lines: string[]) => run(lines.join('\n') + '\n');
 
 // All names and IDs here are made up
 describe('redact.pl', () => {
@@ -67,6 +65,75 @@ describe('redact.pl', () => {
     const out = redact(`Error Code=-19232 "${message}"`, `error: exportArchive ${message}`);
 
     expect(out).toContain(`error: exportArchive ${message}`);
+  });
+
+  it.each([
+    'Cloud signing permission error',
+    "No profiles for 'com.partydadindustries.upupup' were found",
+    'Unable to authenticate with App Store Connect',
+  ])('keeps Apple’s message when the log also has it after Code=: %s', (message) => {
+    const lines = [
+      `error: exportArchive ${message}`,
+      `Error Domain=X Code=-19232 "${message}" UserInfo={NSLocalizedDescription=${message}}`,
+    ];
+
+    const out = redact(...lines);
+
+    expect(out).toContain(lines[0]);
+    expect(out).toContain(`UserInfo={NSLocalizedDescription=${message}}`);
+  });
+
+  it.each(["'Jane Q Doe'", '“Jane Q Doe”', '\\"Jane Q Doe\\"'])(
+    'removes a name quoted inside a Code= message: %s',
+    (quoted) => {
+      const out = redact(
+        `Error Domain=X Code=0 "No access for team ${quoted}"`,
+        'error: Jane Q Doe has no access',
+      );
+
+      expect(out).not.toMatch(/Jane|Doe/);
+    },
+  );
+
+  it.each(['Jane Q Doe has no access', 'Team Jane Q Doe is not enrolled'])(
+    'removes a Code= message with an unquoted name in it: %s',
+    (message) => {
+      const out = redact(`Error Domain=X Code=0 "${message}"`, `error: exportArchive ${message}`);
+
+      expect(out).not.toMatch(/Jane|Doe/);
+    },
+  );
+
+  it('does not treat JSON keys as names', () => {
+    const out = redact(
+      '    "title" : "Jane Q Doe",',
+      '{"detail": "x", "status": "409"}',
+      'error: title detail status for Jane Q Doe',
+    );
+
+    expect(out).toBe('error: title detail status for [redacted]\n');
+  });
+
+  it('still learns a quoted name that a colon follows', () => {
+    const out = redact('note: team “Jane Q Doe”: denied', 'error: Jane Q Doe was denied');
+
+    expect(out).toBe('error: [redacted] was denied\n');
+  });
+
+  it('carries on past a byte that is not valid UTF-8', () => {
+    const out = run(
+      Buffer.concat([
+        Buffer.from('error: bad '),
+        Buffer.from([0xff, 0xc3]),
+        Buffer.from(' access for “Jane Q Doe”\nerror: Jane Q Doe'),
+        Buffer.from([0xfe]),
+        Buffer.from(' next\n'),
+      ]),
+    );
+
+    expect(out).not.toMatch(/Jane|Doe/);
+    expect(out).toContain('error: bad \uFFFD\uFFFD access for “[redacted]”');
+    expect(out).toContain('error: [redacted]\uFFFD next');
   });
 
   it('prints only error lines', () => {
