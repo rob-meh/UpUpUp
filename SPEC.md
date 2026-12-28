@@ -8,7 +8,8 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 ## 2. Constraints
 - Built with Expo (React Native, TypeScript), developed entirely from a phone with Claude Code
 - iPhone only; data stored on the device; works offline; no accounts or server
-- Must run in Expo Go until the Apple Developer membership is approved
+- Must run in Expo Go, which previews and the everyday development version use
+- The real app is installed from TestFlight (2.2)
 - Out of scope: Apple Watch, Siri
 
 ### 2.1 Living with Expo Go
@@ -17,6 +18,15 @@ A personal iPhone app for the gym: track PRs, count workout rounds and reps, and
 - The preview comment on a pull request has a link to the preview's page on expo.dev, a QR code, and the `exp://` address as text to copy. Pull requests from forks get no preview
 - Expo Go may need a connection to open the app, so offline use can only be fully tested in a real build
 - PRs logged in Expo Go are **test data**. They will not carry over to the real app
+
+### 2.2 The real app (TestFlight)
+- A GitHub Actions workflow, **TestFlight**, started by hand, builds the iOS app from `main` and uploads it to TestFlight. No step needs a computer
+- Name **Up Up Up**, bundle identifier `com.partydadindustries.upupup`, icon `assets/icon.png`
+- **No over-the-air updates.** A change reaches the real app only in a new build, installed from TestFlight
+- A TestFlight build expires after 90 days. Run the workflow again before then, and install the new build over the old one
+- **Don't delete the app:** that deletes its data, and there is no backup yet (11)
+- Entries logged in Expo Go don't carry over
+- The signing key is a secret in the `testflight` GitHub environment, which only `main` can use
 
 ## 3. Navigation and style
 - Bottom tabs: **PRs**, **Counter**, **Plates**
@@ -196,6 +206,7 @@ Using both together:
 - TypeScript strict, ESLint, Prettier, Jest
 - GitHub Actions: lint, type check and tests on every pull request
 - GitHub Actions: publish an Expo Go preview of every pull request, and of `main` on merge
+- GitHub Actions: build and upload to TestFlight by hand (2.2); pull requests that could break that build compile it, unsigned
 - Expo Router; one folder per feature; logic separate from screens
 - Unit tests for ranking, plate math and migrations
 - How work is planned, reviewed and merged, and when to ask: see [CLAUDE.md](CLAUDE.md)

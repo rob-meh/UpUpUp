@@ -62,6 +62,7 @@ Rob doesn't approve plans. Still ask Rob about gaps or conflicts in SPEC.md, new
 ## Technical rules
 - **Must run in Expo Go.** Use only libraries included in Expo Go: no custom native code, no config plugin that needs a build
 - Expo Go from the App Store runs only the latest Expo SDK (58 in December 2026). Don't upgrade the SDK inside another issue
+- `overrides` in `package.json` pins packages that `expo-router` pulls in to the SDK's versions. An SDK upgrade must move them to match `node_modules/expo/bundledNativeModules.json`
 - Install packages with `npx expo install <name>`, which picks the version that matches the SDK
 - **Ask before adding any dependency** that isn't listed below
 - TypeScript strict. No `any`
